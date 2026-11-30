@@ -49,9 +49,6 @@ typedef struct Scanner {
   bool has_seen_eof;
 } Scanner;
 
-_Static_assert(SBYTES < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
-               "invalid scanner size");
-
 // This function should create your scanner object. It will only be called once
 // anytime your language is set on a parser. Often, you will want to allocate
 // memory on the heap and return a pointer to it. If your external scanner
@@ -76,6 +73,8 @@ void tree_sitter_just_external_scanner_destroy(void *payload) {
 // from the create function.
 unsigned tree_sitter_just_external_scanner_serialize(void *payload,
                                                      char *buffer) {
+  assertf(SBYTES < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
+          "invalid scanner size");
   memcpy(buffer, payload, SBYTES);
   return SBYTES;
 }
