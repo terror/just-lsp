@@ -81,6 +81,30 @@ jobs:
     - name: Check
       run: cargo check
 
+  parser:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: vendor/tree-sitter-just
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install tree-sitter
+      run: npm install --global tree-sitter-cli@0.27.2
+
+    - name: Generate
+      run: |
+        tree-sitter generate
+        echo >> src/node-types.json
+
+    - name: Check generated files
+      run: git diff --exit-code
+
+    - name: Test
+      run: tree-sitter test
+
   test:
     strategy:
       matrix:
