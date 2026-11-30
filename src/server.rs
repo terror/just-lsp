@@ -42,6 +42,9 @@ impl Server {
         prepare_provider: Some(true),
         work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
       })),
+      selection_range_provider: Some(
+        lsp::SelectionRangeProviderCapability::Simple(true),
+      ),
       semantic_tokens_provider: Some(
         lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
           lsp::SemanticTokensOptions {
@@ -608,6 +611,21 @@ impl LanguageServer for Server {
     )
   }
 
+  async fn selection_range(
+    &self,
+    params: lsp::SelectionRangeParams,
+  ) -> Result<Option<Vec<lsp::SelectionRange>>, jsonrpc::Error> {
+    let uri = params.text_document.uri.normalize();
+
+    Ok(
+      self
+        .workspace
+        .read()
+        .await
+        .selection_ranges(&uri, &params.positions),
+    )
+  }
+
   async fn semantic_tokens_full(
     &self,
     params: lsp::SemanticTokensParams,
@@ -1037,6 +1055,25 @@ mod tests {
           text_document: lsp::TextDocumentIdentifier::new(uri),
           text: None,
         },
+      )
+    }
+
+    fn selection_range(
+      self,
+      path: &str,
+      positions: Vec<lsp::Position>,
+      expected: Option<Vec<lsp::SelectionRange>>,
+    ) -> Self {
+      let uri = self.uri(path);
+
+      self.request::<request::SelectionRangeRequest>(
+        lsp::SelectionRangeParams {
+          text_document: lsp::TextDocumentIdentifier::new(uri),
+          positions,
+          work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+          partial_result_params: lsp::PartialResultParams::default(),
+        },
+        Ok(expected),
       )
     }
 
@@ -4700,6 +4737,26 @@ mod tests {
           work_done_progress_params: lsp::WorkDoneProgressParams::default(),
         },
         Ok(None),
+      )
+      .run()
+      .await
+  }
+
+  #[tokio::test]
+  async fn selection_range() -> Result {
+    Test::new()
+      .initialize()
+      .open("file:///test.just", "foo := bar\n")
+      .selection_range(
+        "file:///test.just",
+        vec![lsp::Position::new(0, 8)],
+        Some(vec![lsp::SelectionRange {
+          range: lsp::Range::at(0, 7, 0, 10),
+          parent: Some(Box::new(lsp::SelectionRange {
+            range: lsp::Range::at(0, 0, 1, 0),
+            parent: None,
+          })),
+        }]),
       )
       .run()
       .await
