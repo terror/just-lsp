@@ -5,6 +5,7 @@ use {
   conflict_tracker::ConflictTracker,
   count::Count,
   declaration::Declaration,
+  declarations::Declarations,
   document_entry::DocumentEntry,
   document_store::DocumentStore,
   enclosure::Enclosure,
@@ -142,6 +143,7 @@ mod config;
 mod conflict_tracker;
 mod count;
 mod declaration;
+mod declarations;
 mod dependency;
 mod dependency_argument;
 mod dependency_phase;

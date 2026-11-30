@@ -376,9 +376,12 @@ impl<'a> Resolver<'a> {
   fn symbol(&self, binding: &Binding) -> Option<Symbol> {
     match binding {
       Binding::Builtin(builtin) => Some(Symbol::Builtin(builtin)),
-      Binding::Function(name) => {
-        self.view.find_function(name).cloned().map(Symbol::Function)
-      }
+      Binding::Function(name) => self
+        .view
+        .functions()
+        .get(name)
+        .cloned()
+        .map(Symbol::Function),
       Binding::FunctionParameter(parameter) => {
         Some(Symbol::FunctionParameter(parameter.clone()))
       }
@@ -389,9 +392,12 @@ impl<'a> Resolver<'a> {
         self.view.resolve_recipe(path).map(Symbol::Recipe)
       }
       Binding::Unresolved { .. } => None,
-      Binding::Variable(name) => {
-        self.view.find_variable(name).cloned().map(Symbol::Variable)
-      }
+      Binding::Variable(name) => self
+        .view
+        .variables()
+        .get(name)
+        .cloned()
+        .map(Symbol::Variable),
     }
   }
 }

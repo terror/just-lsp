@@ -48,29 +48,20 @@ impl<'a> ModuleView<'a> {
   }
 
   pub(crate) fn completion_items(&self) -> Vec<lsp::CompletionItem> {
-    let mut recipes = self.resolved_recipes().collect::<Vec<_>>();
-
-    recipes.sort_by(|a, b| a.name.value.cmp(&b.name.value));
-
-    let mut variables = self.resolved_variables().collect::<Vec<_>>();
-
-    variables.sort_by(|a, b| a.name.value.cmp(&b.name.value));
-
-    let mut functions = self.resolved_functions().collect::<Vec<_>>();
-
-    functions.sort_by(|a, b| a.name.value.cmp(&b.name.value));
-
-    recipes
-      .into_iter()
+    self
+      .recipes()
+      .resolved()
       .map(|recipe| recipe.completion_item())
       .chain(
-        variables
-          .into_iter()
+        self
+          .variables()
+          .resolved()
           .map(|variable| variable.completion_item()),
       )
       .chain(
-        functions
-          .into_iter()
+        self
+          .functions()
+          .resolved()
           .map(|function| function.completion_item()),
       )
       .collect()
@@ -100,33 +91,6 @@ impl<'a> ModuleView<'a> {
       .map_or(&OsFilesystem, |context| context.documents.filesystem())
   }
 
-  #[must_use]
-  pub fn find_function(&self, name: &str) -> Option<&Located<Function>> {
-    self
-      .symbols
-      .resolved_functions
-      .get(name)
-      .map(|index| &self.symbols.functions[*index])
-  }
-
-  #[must_use]
-  pub fn find_recipe(&self, name: &str) -> Option<&Located<Recipe>> {
-    self
-      .symbols
-      .resolved_recipes
-      .get(name)
-      .map(|index| &self.symbols.recipes[*index])
-  }
-
-  #[must_use]
-  pub fn find_variable(&self, name: &str) -> Option<&Located<Variable>> {
-    self
-      .symbols
-      .resolved_variables
-      .get(name)
-      .map(|index| &self.symbols.variables[*index])
-  }
-
   pub(crate) fn from_scope(
     document: &'a Document,
     documents: Vec<ScopeDocument<&'a Document>>,
@@ -139,7 +103,7 @@ impl<'a> ModuleView<'a> {
     }
   }
 
-  pub(crate) fn functions(&self) -> &[Located<Function>] {
+  pub(crate) fn functions(&self) -> &Declarations<Function> {
     &self.symbols.functions
   }
 
@@ -231,7 +195,7 @@ impl<'a> ModuleView<'a> {
     }
   }
 
-  pub(crate) fn recipes(&self) -> &[Located<Recipe>] {
+  pub(crate) fn recipes(&self) -> &Declarations<Recipe> {
     &self.symbols.recipes
   }
 
@@ -239,34 +203,10 @@ impl<'a> ModuleView<'a> {
   pub fn resolve_recipe(&self, path: &Namepath) -> Option<Located<Recipe>> {
     match self.module(path) {
       ModuleLookup::Found(view) => {
-        view.find_recipe(&path.name().value).cloned()
+        view.recipes().get(&path.name().value).cloned()
       }
       ModuleLookup::Undeclared(_) | ModuleLookup::Unloaded => None,
     }
-  }
-
-  pub fn resolved_functions(&self) -> impl Iterator<Item = &Located<Function>> {
-    self
-      .symbols
-      .resolved_functions
-      .values()
-      .map(|index| &self.symbols.functions[*index])
-  }
-
-  pub fn resolved_recipes(&self) -> impl Iterator<Item = &Located<Recipe>> {
-    self
-      .symbols
-      .resolved_recipes
-      .values()
-      .map(|index| &self.symbols.recipes[*index])
-  }
-
-  pub fn resolved_variables(&self) -> impl Iterator<Item = &Located<Variable>> {
-    self
-      .symbols
-      .resolved_variables
-      .values()
-      .map(|index| &self.symbols.variables[*index])
   }
 
   pub(crate) fn setting_enabled(&self, name: &str) -> bool {
@@ -292,7 +232,7 @@ impl<'a> ModuleView<'a> {
     )
   }
 
-  pub(crate) fn variables(&self) -> &[Located<Variable>] {
+  pub(crate) fn variables(&self) -> &Declarations<Variable> {
     &self.symbols.variables
   }
 }
@@ -339,14 +279,14 @@ mod tests {
 
     let view = module.view();
 
-    assert!(view.find_recipe("baz").is_none());
+    assert!(view.recipes().get("baz").is_none());
     assert!(view.child("bar").is_none());
 
     let child = view.child("foo").unwrap();
 
     assert_eq!(child.document().uri, module.uri("foo.just"));
     assert_eq!(
-      child.find_recipe("baz").unwrap().uri,
+      child.recipes().get("baz").unwrap().uri,
       module.uri("bar.just")
     );
   }
@@ -400,9 +340,9 @@ mod tests {
       ],
     );
 
-    assert_eq!(view.find_recipe("foo").unwrap().uri, direct.uri);
-    assert_eq!(view.find_variable("foo").unwrap().uri, direct.uri);
-    assert_eq!(view.find_function("foo").unwrap().uri, direct.uri);
+    assert_eq!(view.recipes().get("foo").unwrap().uri, direct.uri);
+    assert_eq!(view.variables().get("foo").unwrap().uri, direct.uri);
+    assert_eq!(view.functions().get("foo").unwrap().uri, direct.uri);
   }
 
   #[test]
@@ -439,19 +379,19 @@ mod tests {
     let view = ModuleView::from(&root);
 
     assert_eq!(
-      view.find_recipe("foo").unwrap().content,
+      view.recipes().get("foo").unwrap().content,
       format!("[{}]\nfoo:\n  echo foo", env::consts::OS),
     );
     assert_eq!(
-      view.find_variable("foo").unwrap().content,
+      view.variables().get("foo").unwrap().content,
       format!("[{}]\nfoo := 'foo'", env::consts::OS),
     );
     assert_eq!(
-      view.find_function("foo").unwrap().content,
+      view.functions().get("foo").unwrap().content,
       format!("[{}]\nfoo() := 'foo'", env::consts::OS),
     );
     assert_eq!(
-      view.find_variable("baz").unwrap().content,
+      view.variables().get("baz").unwrap().content,
       format!("[{disabled}]\nbaz := 'baz'"),
     );
   }
@@ -505,9 +445,9 @@ mod tests {
       ],
     );
 
-    assert_eq!(view.find_recipe("foo").unwrap().uri, first.uri);
-    assert_eq!(view.find_variable("foo").unwrap().uri, first.uri);
-    assert_eq!(view.find_function("foo").unwrap().uri, first.uri);
+    assert_eq!(view.recipes().get("foo").unwrap().uri, first.uri);
+    assert_eq!(view.variables().get("foo").unwrap().uri, first.uri);
+    assert_eq!(view.functions().get("foo").unwrap().uri, first.uri);
   }
 
   #[test]
@@ -532,9 +472,15 @@ mod tests {
 
     let view = ModuleView::from(&root);
 
-    assert_eq!(view.find_recipe("foo").unwrap().content, "foo:\n  echo bar",);
-    assert_eq!(view.find_variable("foo").unwrap().content, "foo := 'bar'",);
-    assert_eq!(view.find_function("foo").unwrap().content, "foo() := 'bar'",);
+    assert_eq!(
+      view.recipes().get("foo").unwrap().content,
+      "foo:\n  echo bar",
+    );
+    assert_eq!(view.variables().get("foo").unwrap().content, "foo := 'bar'",);
+    assert_eq!(
+      view.functions().get("foo").unwrap().content,
+      "foo() := 'bar'",
+    );
   }
 
   #[test]
@@ -579,9 +525,9 @@ mod tests {
       ],
     );
 
-    assert_eq!(view.find_recipe("foo").unwrap().uri, root.uri);
-    assert_eq!(view.find_variable("foo").unwrap().uri, root.uri);
-    assert_eq!(view.find_function("foo").unwrap().uri, root.uri);
+    assert_eq!(view.recipes().get("foo").unwrap().uri, root.uri);
+    assert_eq!(view.variables().get("foo").unwrap().uri, root.uri);
+    assert_eq!(view.functions().get("foo").unwrap().uri, root.uri);
   }
 
   #[test]

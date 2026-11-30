@@ -46,6 +46,7 @@ impl Bindings {
 
     let script = view
       .recipes()
+      .all()
       .iter()
       .find(|recipe| recipe.uri == document.uri && recipe.range == range)
       .is_none_or(|recipe| {
@@ -92,7 +93,8 @@ impl Bindings {
       .map(|(_, binding)| binding.clone())
       .or_else(|| {
         view
-          .find_variable(&name)
+          .variables()
+          .get(&name)
           .map(|_| Binding::Variable(name.clone()))
       })
       .or_else(|| Builtin::constant(&name).map(Binding::Builtin))
@@ -155,6 +157,7 @@ impl Bindings {
   pub(crate) fn new(view: &ModuleView, document: &Document) -> Self {
     let globals = view
       .variables()
+      .all()
       .iter()
       .map(|variable| variable.name.value.clone())
       .chain(Builtin::constants().map(Builtin::name).map(str::to_owned))
@@ -306,7 +309,7 @@ impl Bindings {
       "assignment" => Some(Binding::Variable(name)),
       "attribute" => Builtin::attribute(&name).map(Binding::Builtin),
       "function_call" | "assert_expression" => {
-        if view.find_function(&name).is_some() {
+        if view.functions().get(&name).is_some() {
           Some(Binding::Function(name))
         } else {
           Builtin::function(&name).map(Binding::Builtin)
