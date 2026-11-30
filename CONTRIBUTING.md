@@ -109,7 +109,8 @@ parser in `vendor/tree-sitter-just`. After changing the grammar or query files,
 rebuild and test the parser with the following commands:
 
 ```bash
-just -f vendor/tree-sitter-just/justfile gen
+cd vendor/tree-sitter-just && tree-sitter generate
+echo >> vendor/tree-sitter-just/src/node-types.json
 cd vendor/tree-sitter-just && tree-sitter test
 cargo test
 ```
