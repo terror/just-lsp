@@ -174,6 +174,10 @@ impl DocumentStore {
       .documents
       .retain(|uri, entry| entry.open || retain(uri));
   }
+
+  pub(crate) fn uris(&self) -> impl Iterator<Item = &lsp::Url> {
+    self.documents.keys()
+  }
 }
 
 impl Default for DocumentStore {

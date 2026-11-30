@@ -69,6 +69,7 @@ impl Server {
           ),
         },
       )),
+      workspace_symbol_provider: Some(lsp::OneOf::Left(true)),
       ..Default::default()
     }
   }
@@ -663,6 +664,15 @@ impl LanguageServer for Server {
 
   async fn shutdown(&self) -> Result<(), jsonrpc::Error> {
     Ok(())
+  }
+
+  async fn symbol(
+    &self,
+    params: lsp::WorkspaceSymbolParams,
+  ) -> Result<Option<Vec<lsp::SymbolInformation>>, jsonrpc::Error> {
+    Ok(Some(
+      self.workspace.read().await.workspace_symbols(&params.query),
+    ))
   }
 }
 
@@ -4898,6 +4908,48 @@ mod tests {
     Test::new()
       .initialize()
       .request::<request::Shutdown>((), Ok(()))
+      .run()
+      .await
+  }
+
+  #[tokio::test]
+  #[allow(deprecated)]
+  async fn workspace_symbol() -> Result {
+    Test::new()
+      .initialize()
+      .open("file:///foo.just", "baz:\nfoo-bar:\n")
+      .open("file:///bar.just", "bar:\n")
+      .request::<request::WorkspaceSymbolRequest>(
+        lsp::WorkspaceSymbolParams {
+          query: "BR".into(),
+          work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+          partial_result_params: lsp::PartialResultParams::default(),
+        },
+        Ok(Some(lsp::WorkspaceSymbolResponse::Flat(vec![
+          lsp::SymbolInformation {
+            name: "bar".into(),
+            kind: lsp::SymbolKind::FUNCTION,
+            tags: None,
+            deprecated: None,
+            location: lsp::Location::new(
+              "file:///bar.just".parse().unwrap(),
+              lsp::Range::at(0, 0, 0, 3),
+            ),
+            container_name: None,
+          },
+          lsp::SymbolInformation {
+            name: "foo-bar".into(),
+            kind: lsp::SymbolKind::FUNCTION,
+            tags: None,
+            deprecated: None,
+            location: lsp::Location::new(
+              "file:///foo.just".parse().unwrap(),
+              lsp::Range::at(1, 0, 1, 7),
+            ),
+            container_name: None,
+          },
+        ]))),
+      )
       .run()
       .await
   }

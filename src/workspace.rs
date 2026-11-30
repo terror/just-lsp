@@ -325,7 +325,7 @@ impl Workspace {
     &self,
     uri: &lsp::Url,
   ) -> Option<Vec<lsp::DocumentSymbol>> {
-    let document = self.documents.get_open(uri)?;
+    let document = self.documents.get(uri)?;
 
     let mut symbols = Vec::new();
 
@@ -1008,6 +1008,38 @@ impl Workspace {
             project,
           },
         )
+      })
+      .collect()
+  }
+
+  #[must_use]
+  #[allow(deprecated)]
+  pub fn workspace_symbols(&self, query: &str) -> Vec<lsp::SymbolInformation> {
+    let query = query.to_lowercase();
+
+    let mut uris = self.documents.uris().collect::<Vec<_>>();
+
+    uris.sort();
+
+    uris
+      .into_iter()
+      .flat_map(|uri| {
+        self
+          .document_symbols(uri)
+          .into_iter()
+          .flatten()
+          .filter(|symbol| {
+            let mut name = symbol.name.chars().flat_map(char::to_lowercase);
+            query.chars().all(|c| name.any(|n| n == c))
+          })
+          .map(|symbol| lsp::SymbolInformation {
+            name: symbol.name,
+            kind: symbol.kind,
+            tags: None,
+            deprecated: None,
+            location: lsp::Location::new(uri.clone(), symbol.selection_range),
+            container_name: None,
+          })
       })
       .collect()
   }
