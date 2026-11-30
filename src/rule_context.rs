@@ -134,7 +134,7 @@ impl<'a> RuleContext<'a> {
     &self,
     name: &str,
   ) -> Option<&'a Located<Function>> {
-    self.view.find_function(name)
+    self.view.functions().get(name)
   }
 
   pub(crate) fn function_calls(&self) -> &[FunctionCall] {
@@ -145,7 +145,7 @@ impl<'a> RuleContext<'a> {
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Function>> {
-    self.scoped(scope, self.view.functions())
+    self.scoped(scope, self.view.functions().all())
   }
 
   fn is_local<T>(&self, declaration: &Located<T>) -> bool {
@@ -180,7 +180,7 @@ impl<'a> RuleContext<'a> {
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Recipe>> {
-    self.scoped(scope, self.view.recipes())
+    self.scoped(scope, self.view.recipes().all())
   }
 
   pub(crate) fn resolve_recipe(
@@ -194,21 +194,21 @@ impl<'a> RuleContext<'a> {
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Function>> {
-    self.scoped(scope, self.view.resolved_functions())
+    self.scoped(scope, self.view.functions().resolved())
   }
 
   pub(crate) fn resolved_recipes(
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Recipe>> {
-    self.scoped(scope, self.view.resolved_recipes())
+    self.scoped(scope, self.view.recipes().resolved())
   }
 
   pub(crate) fn resolved_variables(
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Variable>> {
-    self.scoped(scope, self.view.resolved_variables())
+    self.scoped(scope, self.view.variables().resolved())
   }
 
   fn scoped<T: 'a>(
@@ -265,7 +265,7 @@ impl<'a> RuleContext<'a> {
 
     let name = path.name();
 
-    if module.find_recipe(&name.value).is_some() {
+    if module.recipes().get(&name.value).is_some() {
       return None;
     }
 
@@ -274,6 +274,7 @@ impl<'a> RuleContext<'a> {
       .find_suggestion(
         module
           .recipes()
+          .all()
           .iter()
           .map(|recipe| recipe.name.value.as_str()),
       )
@@ -305,7 +306,7 @@ impl<'a> RuleContext<'a> {
     &self,
     scope: Scope,
   ) -> impl Iterator<Item = &'a Located<Variable>> {
-    self.scoped(scope, self.view.variables())
+    self.scoped(scope, self.view.variables().all())
   }
 }
 
