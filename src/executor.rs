@@ -5,6 +5,24 @@ pub(crate) struct Executor {
 }
 
 impl Executor {
+  async fn edit(
+    client: &Client,
+    uri: &lsp::Url,
+    range: lsp::Range,
+    new_text: String,
+  ) {
+    client
+      .apply_edit(lsp::WorkspaceEdit {
+        changes: Some(HashMap::from([(
+          uri.clone(),
+          vec![lsp::TextEdit { range, new_text }],
+        )])),
+        ..Default::default()
+      })
+      .await
+      .ok();
+  }
+
   pub(crate) async fn execute(&self, params: lsp::ExecuteCommandParams) {
     if let Err(error) = self.try_execute(params).await {
       self
@@ -16,6 +34,125 @@ impl Executor {
 
   pub(crate) fn new(client: Client) -> Self {
     Self { client }
+  }
+
+  async fn relay(
+    stdout: impl AsyncBufRead + Unpin,
+    stderr: impl AsyncBufRead + Unpin,
+    output: mpsc::UnboundedSender<String>,
+  ) {
+    let mut stdout = stdout.lines();
+    let mut stderr = stderr.lines();
+
+    let mut stdout_eof = false;
+    let mut stderr_eof = false;
+
+    let mut buffer = String::new();
+
+    let mut interval = time::interval(Duration::from_millis(50));
+
+    interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+
+    while !stdout_eof || !stderr_eof {
+      let event = select! {
+        line = stdout.next_line(), if !stdout_eof => Some((line, &mut stdout_eof)),
+        line = stderr.next_line(), if !stderr_eof => Some((line, &mut stderr_eof)),
+        _ = interval.tick() => None,
+      };
+
+      let flush = match event {
+        Some((Ok(Some(line)), _)) => {
+          buffer.push_str(&line);
+          buffer.push('\n');
+          buffer.len() > 1024
+        }
+        Some((Ok(None), eof)) => {
+          *eof = true;
+          false
+        }
+        Some((Err(error), _)) => {
+          buffer.push_str("Error reading output: ");
+          buffer.push_str(&error.to_string());
+          buffer.push('\n');
+          false
+        }
+        None => true,
+      };
+
+      if flush && !buffer.is_empty() {
+        output.send(mem::take(&mut buffer)).ok();
+      }
+    }
+
+    if !buffer.is_empty() {
+      output.send(buffer).ok();
+    }
+  }
+
+  async fn run(
+    client: Client,
+    mut command: AsyncCommand,
+    uri: lsp::Url,
+    recipe_name: String,
+  ) {
+    let mut child = match command.spawn() {
+      Ok(child) => child,
+      Err(error) => {
+        client
+          .show_message(
+            lsp::MessageType::ERROR,
+            format!("Failed to run recipe '{recipe_name}': {error}"),
+          )
+          .await;
+
+        return;
+      }
+    };
+
+    let stdout =
+      BufReader::new(child.stdout.take().expect("Failed to capture stdout"));
+
+    let stderr =
+      BufReader::new(child.stderr.take().expect("Failed to capture stderr"));
+
+    let (output, mut chunks) = mpsc::unbounded_channel::<String>();
+
+    let write = async {
+      let mut line = 0;
+
+      while let Some(text) = chunks.recv().await {
+        let newlines = u32::try_from(text.matches('\n').count())
+          .expect("line count exceeds u32::MAX");
+
+        Self::edit(&client, &uri, lsp::Range::at(line, 0, line, 0), text).await;
+
+        line += newlines;
+      }
+    };
+
+    tokio::join!(Self::relay(stdout, stderr, output), write);
+
+    match child.wait().await {
+      Ok(status) if !status.success() => {
+        client
+          .show_message(
+            lsp::MessageType::WARNING,
+            format!(
+              "Recipe '{recipe_name}' completed with non-zero exit code: {status}"
+            ),
+          )
+          .await;
+      }
+      Ok(_) => {}
+      Err(error) => {
+        client
+          .show_message(
+            lsp::MessageType::ERROR,
+            format!("Error waiting for recipe '{recipe_name}': {error}"),
+          )
+          .await;
+      }
+    }
   }
 
   async fn run_recipe(&self, recipe_name: &str, justfile: PathBuf) {
@@ -51,144 +188,20 @@ impl Executor {
       .await
       .ok();
 
-    let changes = HashMap::from([(
-      document_uri.clone(),
-      vec![lsp::TextEdit {
-        range: lsp::Range::at(0, 0, u32::MAX, 0),
-        new_text: String::new(),
-      }],
-    )]);
+    Self::edit(
+      &client,
+      &document_uri,
+      lsp::Range::at(0, 0, u32::MAX, 0),
+      String::new(),
+    )
+    .await;
 
-    client
-      .apply_edit(lsp::WorkspaceEdit {
-        changes: Some(changes),
-        ..Default::default()
-      })
-      .await
-      .ok();
-
-    let recipe_name = recipe_name.to_string();
-
-    tokio::spawn(async move {
-      match command.spawn() {
-        Ok(mut child) => {
-          let mut stdout_lines = BufReader::new(
-            child.stdout.take().expect("Failed to capture stdout"),
-          )
-          .lines();
-
-          let mut stderr_lines = BufReader::new(
-            child.stderr.take().expect("Failed to capture stderr"),
-          )
-          .lines();
-
-          let mut stdout_eof = false;
-          let mut stderr_eof = false;
-
-          let mut buffer = String::new();
-          let mut current_line = 0;
-          let mut last_update = Instant::now();
-
-          while !stdout_eof || !stderr_eof {
-            let (line_result, eof) = select! {
-              line = stdout_lines.next_line(), if !stdout_eof => (line, &mut stdout_eof),
-              line = stderr_lines.next_line(), if !stderr_eof => (line, &mut stderr_eof),
-            };
-
-            match line_result {
-              Ok(Some(line)) => {
-                buffer.push_str(&line);
-
-                buffer.push('\n');
-
-                let now = Instant::now();
-
-                if (now.duration_since(last_update).as_millis() > 50
-                  || buffer.len() > 1024)
-                  && !buffer.is_empty()
-                {
-                  let changes = HashMap::from([(
-                    document_uri.clone(),
-                    vec![lsp::TextEdit {
-                      range: lsp::Range::at(current_line, 0, current_line, 0),
-                      new_text: buffer.clone(),
-                    }],
-                  )]);
-
-                  client
-                    .apply_edit(lsp::WorkspaceEdit {
-                      changes: Some(changes),
-                      ..Default::default()
-                    })
-                    .await
-                    .ok();
-
-                  let newlines = u32::try_from(buffer.matches('\n').count())
-                    .expect("line count exceeds u32::MAX");
-
-                  current_line += newlines;
-                  buffer.clear();
-                  last_update = now;
-                }
-              }
-              Ok(None) => *eof = true,
-              Err(error) => {
-                buffer.push_str("Error reading output: ");
-                buffer.push_str(&error.to_string());
-                buffer.push('\n');
-              }
-            }
-          }
-
-          if !buffer.is_empty() {
-            let changes = HashMap::from([(
-              document_uri.clone(),
-              vec![lsp::TextEdit {
-                range: lsp::Range::at(current_line, 0, current_line, 0),
-                new_text: buffer,
-              }],
-            )]);
-
-            client
-              .apply_edit(lsp::WorkspaceEdit {
-                changes: Some(changes),
-                ..Default::default()
-              })
-              .await
-              .ok();
-          }
-
-          match child.wait().await {
-            Ok(status) => {
-              if !status.success() {
-                client
-                  .show_message(
-                    lsp::MessageType::WARNING,
-                    format!("Recipe '{recipe_name}' completed with non-zero exit code: {status}"),
-                  )
-                  .await;
-              }
-            }
-            Err(error) => {
-              client
-                .show_message(
-                  lsp::MessageType::ERROR,
-                  format!("Error waiting for recipe '{recipe_name}': {error}"),
-                )
-                .await;
-            }
-          }
-        }
-        Err(error) => {
-          client
-            .show_message(
-              lsp::MessageType::ERROR,
-              format!("Failed to run recipe '{recipe_name}': {error}"),
-            )
-            .await;
-        }
-      }
-    });
+    tokio::spawn(Self::run(
+      client,
+      command,
+      document_uri,
+      recipe_name.to_string(),
+    ));
   }
 
   async fn try_execute(&self, params: lsp::ExecuteCommandParams) -> Result {
@@ -220,5 +233,51 @@ impl Executor {
     }
 
     Ok(())
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use {
+    super::*,
+    tokio::io::{AsyncWriteExt, duplex},
+  };
+
+  #[tokio::test]
+  async fn relay_flushes_idle_output() {
+    let (mut stdout_writer, stdout) = duplex(64);
+    let (_stderr_writer, stderr) = duplex(64);
+
+    stdout_writer.write_all(b"foo\n").await.unwrap();
+
+    let (output, mut chunks) = mpsc::unbounded_channel();
+
+    tokio::spawn(Executor::relay(
+      BufReader::new(stdout),
+      BufReader::new(stderr),
+      output,
+    ));
+
+    assert_eq!(
+      time::timeout(Duration::from_secs(1), chunks.recv())
+        .await
+        .unwrap(),
+      Some("foo\n".into()),
+    );
+  }
+
+  #[tokio::test]
+  async fn relay_flushes_on_eof() {
+    let (output, mut chunks) = mpsc::unbounded_channel();
+
+    Executor::relay(
+      BufReader::new(&b"foo\nbar"[..]),
+      BufReader::new(&b""[..]),
+      output,
+    )
+    .await;
+
+    assert_eq!(chunks.recv().await, Some("foo\nbar\n".into()));
+    assert_eq!(chunks.recv().await, None);
   }
 }
