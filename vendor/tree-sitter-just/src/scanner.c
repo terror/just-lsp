@@ -1,59 +1,31 @@
 #include "tree_sitter/parser.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include <wctype.h>
-
-#ifdef NDEBUG
-#error "expected assertions to be enabled"
-#endif
-
-// Enable this for debugging
-// #define DEBUG_PRINT
 
 #ifndef __FILE_NAME__
 #define __FILE_NAME__ __FILE__
 #endif
 
-#ifdef __GNUC__
-#define unused_attr __attribute__((unused))
-#else
-#define unused_attr
-#endif
-
 #ifdef __wasm__
-#define assertf(...) (void)0;
+#define assertf(...) (void)0
 #else
-
-#ifndef fprintf_s
-#define fprintf_s fprintf // NOLINT
-#endif
-
-#ifdef DEBUG_PRINT
-#define dbg_print(...)                                                         \
-  do {                                                                         \
-    fprintf_s(stderr, "    \033[96;1mparse: \033[0m");                         \
-    fprintf_s(stderr, __VA_ARGS__);                                            \
-  } while (0)
-#else
-#define dbg_print(...)
-#endif
 
 #define panic(...)                                                             \
   do {                                                                         \
-    fprintf_s(stderr, "panic at %s:%d: ", __FILE_NAME__, __LINE__);            \
-    fprintf_s(stderr, __VA_ARGS__);                                            \
-    fprintf_s(stderr, "\n");                                                   \
+    fprintf(stderr, "panic at %s:%d: ", __FILE_NAME__, __LINE__);              \
+    fprintf(stderr, __VA_ARGS__);                                              \
+    fprintf(stderr, "\n");                                                     \
     exit(1);                                                                   \
-  } while (0);
+  } while (0)
 
 #define assertf(condition, ...)                                                \
   do {                                                                         \
     if (__builtin_expect(!(condition), 0)) {                                   \
       panic(__VA_ARGS__);                                                      \
     }                                                                          \
-  } while (0);
+  } while (0)
 
 #ifndef __GNUC__
 #define __builtin_expect(a, b) a
@@ -70,17 +42,15 @@ enum TokenType {
   TEXT,
   ERROR_RECOVERY,
   UNPAIRED_CARRIAGE_RETURN,
-  TOKEN_TYPE_END,
 };
-
-unused_attr static inline void assert_valid_token(const TSSymbol sym) {
-  assertf(sym >= INDENT && sym < TOKEN_TYPE_END, "invalid symbol %d", sym);
-}
 
 typedef struct Scanner {
   uint32_t prev_indent;
   bool has_seen_eof;
 } Scanner;
+
+_Static_assert(SBYTES < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
+               "invalid scanner size");
 
 // This function should create your scanner object. It will only be called once
 // anytime your language is set on a parser. Often, you will want to allocate
@@ -106,8 +76,6 @@ void tree_sitter_just_external_scanner_destroy(void *payload) {
 // from the create function.
 unsigned tree_sitter_just_external_scanner_serialize(void *payload,
                                                      char *buffer) {
-  assertf(SBYTES < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
-          "invalid scanner size");
   memcpy(buffer, payload, SBYTES);
   return SBYTES;
 }
@@ -240,20 +208,16 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
 
   if ((valid_symbols[INDENT] || valid_symbols[DEDENT]) && line_start) {
     while (!lexer->eof(lexer) && iswspace(lexer->lookahead)) {
-      switch (lexer->lookahead) {
-      case '\n':
-        if (valid_symbols[INDENT]) {
-          return false;
-        }
-
-      case '\t':
-      case ' ':
-        skip(lexer);
-        break;
-
-      default:
+      if (lexer->lookahead == '\n' && valid_symbols[INDENT]) {
         return false;
       }
+
+      if (lexer->lookahead != '\n' && lexer->lookahead != '\t' &&
+          lexer->lookahead != ' ') {
+        return false;
+      }
+
+      skip(lexer);
     }
 
     if (lexer->eof(lexer)) {
@@ -262,13 +226,12 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
 
     uint32_t indent = lexer->get_column(lexer);
 
-    if (indent > scanner->prev_indent && valid_symbols[INDENT] &&
-        scanner->prev_indent == 0) {
+    if (valid_symbols[INDENT] && scanner->prev_indent == 0 && indent > 0) {
       lexer->result_symbol = INDENT;
       scanner->prev_indent = indent;
       return true;
     }
-    if (indent < scanner->prev_indent && valid_symbols[DEDENT] && indent == 0) {
+    if (valid_symbols[DEDENT] && scanner->prev_indent > 0 && indent == 0) {
       lexer->result_symbol = DEDENT;
       scanner->prev_indent = indent;
       return true;
