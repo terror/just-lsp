@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.13.0](https://github.com/terror/just-lsp/releases/tag/0.13.0) - 2026-11-30
+
+### Added
+
+- Support workspace/didChangeConfiguration ([#982](https://github.com/terror/just-lsp/pull/982) by [terror](https://github.com/terror))
+- Add semantic tokens range support ([#980](https://github.com/terror/just-lsp/pull/980) by [terror](https://github.com/terror))
+- Add workspace symbol support ([#978](https://github.com/terror/just-lsp/pull/978) by [terror](https://github.com/terror))
+- Add selection range support ([#975](https://github.com/terror/just-lsp/pull/975) by [terror](https://github.com/terror))
+- Report format string module paths ([#960](https://github.com/terror/just-lsp/pull/960) by [terror](https://github.com/terror))
+- Report out-of-range unicode escapes ([#924](https://github.com/terror/just-lsp/pull/924) by [terror](https://github.com/terror))
+- Report extraneous attributes ([#926](https://github.com/terror/just-lsp/pull/926) by [terror](https://github.com/terror))
+
+### Fixed
+
+- Accept shebangs without a recognizable language ([#965](https://github.com/terror/just-lsp/pull/965) by [terror](https://github.com/terror))
+- Reject chained comparisons and repeated `&&` in the grammar ([#964](https://github.com/terror/just-lsp/pull/964) by [terror](https://github.com/terror))
+- Improve scanner error recovery ([#963](https://github.com/terror/just-lsp/pull/963) by [terror](https://github.com/terror))
+- Parse NUL bytes in strings, comments, and shebangs ([#962](https://github.com/terror/just-lsp/pull/962) by [terror](https://github.com/terror))
+- Match just for regex match operands and assert arguments ([#959](https://github.com/terror/just-lsp/pull/959) by [terror](https://github.com/terror))
+- Match just for CRLF and unpaired carriage returns ([#961](https://github.com/terror/just-lsp/pull/961) by [terror](https://github.com/terror))
+- Match just for item line endings and indentation ([#958](https://github.com/terror/just-lsp/pull/958) by [terror](https://github.com/terror))
+- Match just for sigil-only recipe lines and brace runs ([#957](https://github.com/terror/just-lsp/pull/957) by [terror](https://github.com/terror))
+- Allow delimiter quotes inside indented strings ([#956](https://github.com/terror/just-lsp/pull/956) by [terror](https://github.com/terror))
+- Respect OS attributes when resolving declarations and settings ([#955](https://github.com/terror/just-lsp/pull/955) by [terror](https://github.com/terror))
+- Track recipe parameter usage through bindings ([#938](https://github.com/terror/just-lsp/pull/938) by [terror](https://github.com/terror))
+- Declare attribute expression scopes in the builtin catalogue ([#937](https://github.com/terror/just-lsp/pull/937) by [terror](https://github.com/terror))
+- Search every module context in workspace queries ([#936](https://github.com/terror/just-lsp/pull/936) by [terror](https://github.com/terror))
+- Report missing newline between items on the same line ([#923](https://github.com/terror/just-lsp/pull/923) by [terror](https://github.com/terror))
+- Reject combining guard and infallible sigils ([#918](https://github.com/terror/just-lsp/pull/918) by [terror](https://github.com/terror))
+- Reject empty interpreter setting arrays ([#925](https://github.com/terror/just-lsp/pull/925) by [terror](https://github.com/terror))
+- Reject repeated `&&` in recipe dependencies ([#914](https://github.com/terror/just-lsp/pull/914) by [terror](https://github.com/terror))
+- Reject format string import paths ([#915](https://github.com/terror/just-lsp/pull/915) by [terror](https://github.com/terror))
+- Skip `[private]` and `eager` variables in `unused-variable` ([#921](https://github.com/terror/just-lsp/pull/921) by [terror](https://github.com/terror))
+- Count `[parallel]` dependencies per `&&` group and allow mapped dependencies ([#922](https://github.com/terror/just-lsp/pull/922) by [terror](https://github.com/terror))
+- Respect OS attributes in `alias-recipe-conflict` ([#916](https://github.com/terror/just-lsp/pull/916) by [terror](https://github.com/terror))
+- Gate `set lists` behind `set unstable` regardless of value ([#919](https://github.com/terror/just-lsp/pull/919) by [terror](https://github.com/terror))
+- Reject chained comparisons and operators after `if` expressions ([#927](https://github.com/terror/just-lsp/pull/927) by [terror](https://github.com/terror))
+- Validate `[arg]` attribute options ([#928](https://github.com/terror/just-lsp/pull/928) by [terror](https://github.com/terror))
+- Check indentation in script recipes ([#917](https://github.com/terror/just-lsp/pull/917) by [terror](https://github.com/terror))
+- Count `*` variadic parameters with `min` as required dependency arguments ([#920](https://github.com/terror/just-lsp/pull/920) by [terror](https://github.com/terror))
+- Fix inaccurate builtin hover text ([#913](https://github.com/terror/just-lsp/pull/913) by [terror](https://github.com/terror))
+- Remove `dotenv-path-filename-conflict` rule ([#912](https://github.com/terror/just-lsp/pull/912) by [terror](https://github.com/terror))
+- Report duplicate `[default]` recipes across imports ([#911](https://github.com/terror/just-lsp/pull/911) by [terror](https://github.com/terror))
+- Rename and find references across every project importing a file ([#908](https://github.com/terror/just-lsp/pull/908) by [terror](https://github.com/terror))
+- Run recipes with null standard input ([#907](https://github.com/terror/just-lsp/pull/907) by [terror](https://github.com/terror))
+
+### Misc
+
+- Document workspace/didChangeConfiguration support ([#983](https://github.com/terror/just-lsp/pull/983) by [terror](https://github.com/terror))
+- Add fuzz targets for parsing and analysis ([#979](https://github.com/terror/just-lsp/pull/979) by [terror](https://github.com/terror))
+- Check vendored parser in CI ([#977](https://github.com/terror/just-lsp/pull/977) by [terror](https://github.com/terror))
+- Trim vendored parser to what just-lsp uses ([#976](https://github.com/terror/just-lsp/pull/976) by [terror](https://github.com/terror))
+- Simplify vendored grammar and scanner ([#974](https://github.com/terror/just-lsp/pull/974) by [terror](https://github.com/terror))
+- Rebuild playground tree-sitter wasm ([#973](https://github.com/terror/just-lsp/pull/973) by [terror](https://github.com/terror))
+- Regenerate parser without `just gen` ([#972](https://github.com/terror/just-lsp/pull/972) by [terror](https://github.com/terror))
+- Add generic `Declarations` type for resolved symbols ([#971](https://github.com/terror/just-lsp/pull/971) by [terror](https://github.com/terror))
+- Deduplicate server notification handlers with `update` ([#970](https://github.com/terror/just-lsp/pull/970) by [terror](https://github.com/terror))
+- Document `lsp_position_to_char` and `rope_ext` module ([#967](https://github.com/terror/just-lsp/pull/967) by [terror](https://github.com/terror))
+- Share item helpers with a `Declaration` trait ([#966](https://github.com/terror/just-lsp/pull/966) by [terror](https://github.com/terror))
+- Route rule queries through `RuleContext` with explicit scopes ([#952](https://github.com/terror/just-lsp/pull/952) by [terror](https://github.com/terror))
+- Add docs for missing analysis rules ([#951](https://github.com/terror/just-lsp/pull/951) by [terror](https://github.com/terror))
+- Make severity a rule property ([#950](https://github.com/terror/just-lsp/pull/950) by [terror](https://github.com/terror))
+- Move rule `run` bodies out of `define_rule!` ([#949](https://github.com/terror/just-lsp/pull/949) by [terror](https://github.com/terror))
+- Expand public API documentation ([#948](https://github.com/terror/just-lsp/pull/948) by [terror](https://github.com/terror))
+- Use `AnalyzerTest` in module and import rule tests ([#947](https://github.com/terror/just-lsp/pull/947) by [terror](https://github.com/terror))
+- Construct diagnostics in rules instead of `RuleContext` ([#945](https://github.com/terror/just-lsp/pull/945) by [terror](https://github.com/terror))
+- Move `is_declaration` onto `NodeExt` ([#944](https://github.com/terror/just-lsp/pull/944) by [terror](https://github.com/terror))
+- Expand `Resolver` method documentation ([#943](https://github.com/terror/just-lsp/pull/943) by [terror](https://github.com/terror))
+- Move `definition` onto `Symbol` ([#942](https://github.com/terror/just-lsp/pull/942) by [terror](https://github.com/terror))
+- Move `refers_to` onto `Binding` ([#941](https://github.com/terror/just-lsp/pull/941) by [terror](https://github.com/terror))
+- Move `UrlExt::normalize` into `url_ext` ([#940](https://github.com/terror/just-lsp/pull/940) by [terror](https://github.com/terror))
+- Store parameter declarations in bindings ([#939](https://github.com/terror/just-lsp/pull/939) by [terror](https://github.com/terror))
+- Move language feature queries from `Server` to `Workspace` ([#935](https://github.com/terror/just-lsp/pull/935) by [terror](https://github.com/terror))
+- Index builtin lookups by name ([#934](https://github.com/terror/just-lsp/pull/934) by [terror](https://github.com/terror))
+- Bump cc from 1.11.2 to 1.11.3 ([#933](https://github.com/terror/just-lsp/pull/933) by [app/dependabot](https://github.com/app/dependabot))
+- Bump clap from 4.6.7 to 4.6.9 ([#932](https://github.com/terror/just-lsp/pull/932) by [app/dependabot](https://github.com/app/dependabot))
+- Bump toml from 1.2.1+spec-1.1.0 to 1.2.2+spec-1.1.0 ([#931](https://github.com/terror/just-lsp/pull/931) by [app/dependabot](https://github.com/app/dependabot))
+- Validate tree-sitter selector kinds in debug builds ([#930](https://github.com/terror/just-lsp/pull/930) by [terror](https://github.com/terror))
+- Colocate analyzer tests with their rules ([#929](https://github.com/terror/just-lsp/pull/929) by [terror](https://github.com/terror))
+- Document module support and recent analysis changes ([#906](https://github.com/terror/just-lsp/pull/906) by [terror](https://github.com/terror))
+
 ## [0.12.0](https://github.com/terror/just-lsp/releases/tag/0.12.0) - 2026-11-23
 
 ### Added
