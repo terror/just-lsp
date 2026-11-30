@@ -84,7 +84,8 @@ update-changelog:
 
 [group: 'dev']
 update-parser:
-  just -f vendor/tree-sitter-just/justfile gen
+  cd vendor/tree-sitter-just && tree-sitter generate
+  echo >> vendor/tree-sitter-just/src/node-types.json
   cd vendor/tree-sitter-just && tree-sitter test
   cargo test
 

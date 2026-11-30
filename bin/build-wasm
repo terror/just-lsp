@@ -4,11 +4,10 @@ set -euxo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-just -f vendor/tree-sitter-just/justfile build-wasm
-
-cp \
-  vendor/tree-sitter-just/tree-sitter-just.wasm \
-  www/public/tree-sitter-just.wasm
+tree-sitter build \
+  --wasm \
+  --output www/public/tree-sitter-just.wasm \
+  vendor/tree-sitter-just
 
 cargo build \
   --package just-lsp-wasm \
