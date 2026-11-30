@@ -63,7 +63,7 @@ baz0 := "a\"\t"
 # <- variable
 #    ^ operator
 #       ^^ string
-#         ^^^^ constant.character.escape
+#         ^^^^ string.escape
 #             ^ string
 
 foo1 := """a"""
@@ -80,7 +80,7 @@ baz1 := """
 abc \t
 def \"
 \""""
-# <-  constant.character.escape
+# <-  string.escape
 # ^^^ string
 
 foo2 := 'a'
@@ -146,15 +146,15 @@ echo bye
 foo_if := if foo == "x" { "val" } else if "1" != "2" { env("val") } else { bar }
 # <- variable
 #      ^^ operator
-#         ^^ keyword.control.conditional
+#         ^^ keyword.conditional
 #            ^^^ variable
 #                ^^ operator
 #                   ^^^ string
 #                       ^ punctuation.bracket
 #                         ^^^^^ string
 #                               ^ punctuation.bracket
-#                                 ^^^^ keyword.control.conditional
-#                                      ^^ keyword.control.conditional
+#                                 ^^^^ keyword.conditional
+#                                      ^^ keyword.conditional
 #                                         ^^^ string
 #                                             ^^ operator
 #                                                ^^^ string
@@ -163,7 +163,7 @@ foo_if := if foo == "x" { "val" } else if "1" != "2" { env("val") } else { bar }
 #                                                         ^ punctuation.bracket
 #                                                           ^^^^^ string
 #                                                                 ^ punctuation.bracket
-#                                                                    ^^^^ keyword.control.conditional
+#                                                                    ^^^^ keyword.conditional
 #                                                                          ^^^ variable
 
 foo_fn := env("abc", foo)
@@ -177,30 +177,30 @@ foo_fn := env("abc", foo)
 #                       ^ punctuation.bracket
 
 export fooexp := "abc"
-# <- keyword.control.import
+# <- keyword.import
 #      ^^^^^^ variable
 #             ^^ operator
 #                 ^^^^ string
 
 import? 'baz.just'
-# <- keyword.control.import
+# <- keyword.import
 #     ^ operator
 #       ^^^^^^^^^^ string
 
 mod? foomod
-# <- keyword.module
+# <- module
 #  ^ operator
-#    ^^^^^^ namespace
+#    ^^^^^^ module
 
 mod barmod 'recipes.just'
-# <- keyword.module
-#   ^^^^^^ namespace
+# <- module
+#   ^^^^^^ module
 #           ^^^^^ string
 
 mod? qux "PATH"
-# <- keyword.module
+# <- module
 #  ^ operator
-#    ^^^ namespace
+#    ^^^ module
 #        ^^^^^ string
 
 set dotenv-load
@@ -209,23 +209,23 @@ set tempdir := "/tmp/just"
 set shell := ["powershell.exe", "-c"]
 
 # comment
-# <- comment.line
+# <- comment
 
 foo_cmt := bar # + baz
 # <- variable
-#              ^ comment.line
+#              ^ comment
 
 # FIXME: the RHS string should parse as an injection, if we ever have a way to test that
 foo_re := if ".JUSTFILE" =~ '(?i)\.?just(?:file)?' { "match" } else { "mismatch" }
 # <- variable
 #      ^^ operator
-#         ^^ keyword.control.conditional
+#         ^^ keyword.conditional
 #            ^^^^^^^^^^^ string
 #                        ^^ operator
 #                           ^^^^^^^^^^^^^^^^^^^^^^ string
 #                                                  ^ punctuation.bracket
 #                                                            ^ punctuation.bracket
-#                                                              ^^^^ keyword.control.conditional
+#                                                              ^^^^ keyword.conditional
 #                                                                   ^ punctuation.bracket
 #                                                                     ^^^^^^^^^ string
 #                                                                                ^ punctuation.bracket
@@ -233,7 +233,7 @@ foo_re := if ".JUSTFILE" =~ '(?i)\.?just(?:file)?' { "match" } else { "mismatch"
 foo_not_re := if ".JUSTFILE" !~ '^makefile$' { "mismatch" } else { "match" }
 # <- variable
 #          ^^ operator
-#             ^^ keyword.control.conditional
+#             ^^ keyword.conditional
 #                ^^^^^^^^^^^ string
 #                            ^^ operator
 #                               ^^^^^^^^^^^^^ string
