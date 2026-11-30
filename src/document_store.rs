@@ -90,10 +90,6 @@ impl DocumentStore {
     )
   }
 
-  pub(crate) fn documents(&self) -> impl Iterator<Item = &Document> {
-    self.documents.values().map(|entry| &entry.document)
-  }
-
   pub(crate) fn evict(&mut self, uri: &lsp::Url) {
     if !self.is_open(uri) {
       self.documents.remove(uri);
@@ -177,6 +173,10 @@ impl DocumentStore {
     self
       .documents
       .retain(|uri, entry| entry.open || retain(uri));
+  }
+
+  pub(crate) fn uris(&self) -> impl Iterator<Item = &lsp::Url> {
+    self.documents.keys()
   }
 }
 
