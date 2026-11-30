@@ -15,9 +15,9 @@
         ".JUSTFILE",
         ".Justfile"
       ],
-      "highlights": "queries-src/highlights.scm",
-      "injections": "queries-src/injections.scm",
-      "locals": "queries-src/locals.scm",
+      "highlights": "../../queries/highlights.scm",
+      "injections": "../../queries/injections.scm",
+      "locals": "../../queries/locals.scm",
       "injection-regex": "^(?i)just(file)?$",
       "first-line-regex": "#!\\S*bin\\S*[/ ]just"
     }
