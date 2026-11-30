@@ -350,6 +350,25 @@ impl LanguageServer for Server {
     self.update(|workspace| workspace.change(params)).await;
   }
 
+  async fn did_change_configuration(
+    &self,
+    params: lsp::DidChangeConfigurationParams,
+  ) {
+    match serde_json::from_value::<Option<Config>>(params.settings) {
+      Ok(settings) => {
+        self
+          .update(|workspace| {
+            workspace.set_settings(settings.unwrap_or_default());
+            Ok(true)
+          })
+          .await;
+      }
+      Err(error) => {
+        warn!(%error, "failed to parse configuration settings");
+      }
+    }
+  }
+
   async fn did_change_watched_files(
     &self,
     params: lsp::DidChangeWatchedFilesParams,
@@ -2387,6 +2406,51 @@ mod tests {
       .diagnostics("justfile", Some(1), [])
       .run()
       .await
+  }
+
+  #[tokio::test]
+  async fn did_change_configuration() -> Result {
+    let (service, _) = LspService::new(Server::new);
+
+    let server = service.inner();
+
+    server
+      .initialize(lsp::InitializeParams {
+        initialization_options: Some(json!({
+          "formatting": { "indentation": "\t" },
+        })),
+        ..Default::default()
+      })
+      .await?;
+
+    let uri = lsp::Url::parse("file:///foo.just")?;
+
+    for (settings, expected) in [
+      (
+        json!({ "rules": { "foo": "off" } }),
+        json!({
+          "formatting": { "indentation": "\t" },
+          "rules": { "foo": "off" },
+        }),
+      ),
+      (
+        serde_json::Value::Null,
+        json!({ "formatting": { "indentation": "\t" } }),
+      ),
+    ] {
+      server
+        .did_change_configuration(lsp::DidChangeConfigurationParams {
+          settings,
+        })
+        .await;
+
+      assert_eq!(
+        server.workspace.read().await.document_config(&uri),
+        Some(serde_json::from_value::<Config>(expected)?),
+      );
+    }
+
+    Ok(())
   }
 
   #[tokio::test]
