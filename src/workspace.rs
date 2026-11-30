@@ -935,6 +935,38 @@ impl Workspace {
       .unwrap_or_else(|| (uri.clone(), Vec::new()))
   }
 
+  #[must_use]
+  pub fn selection_ranges(
+    &self,
+    uri: &lsp::Url,
+    positions: &[lsp::Position],
+  ) -> Option<Vec<lsp::SelectionRange>> {
+    let document = self.documents.get_open(uri)?;
+
+    positions
+      .iter()
+      .map(|position| {
+        successors(document.node_at_position(*position), Node::parent)
+          .map(|node| document.get_range(&node))
+          .fold(Vec::new(), |mut ranges, range| {
+            if ranges.last() != Some(&range) {
+              ranges.push(range);
+            }
+
+            ranges
+          })
+          .into_iter()
+          .rev()
+          .fold(None, |parent, range| {
+            Some(lsp::SelectionRange {
+              range,
+              parent: parent.map(Box::new),
+            })
+          })
+      })
+      .collect()
+  }
+
   pub fn set_config(&mut self, config: Config) {
     self.config = config;
   }
