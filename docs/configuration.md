@@ -3,9 +3,10 @@ title: Configuration
 order: 30
 ---
 
-`just-lsp` accepts configuration from `just-lsp.toml` (since 0.11.0) or through
+`just-lsp` accepts configuration from `just-lsp.toml` (since 0.11.0), through
 the LSP `initializationOptions` object sent by your editor when the server
-starts. Configuration is optional.
+starts, or through settings sent by your editor with
+`workspace/didChangeConfiguration`. Configuration is optional.
 
 To disable unused recipe parameter diagnostics in any editor, create
 `just-lsp.toml` beside your root justfile:
@@ -17,11 +18,12 @@ unused-recipe-parameter = "off"
 
 The server searches the root justfile's directory and then its parent
 directories, using the first `just-lsp.toml` it finds. It does not merge
-multiple configuration files. File settings override initialization options for
-the same setting or rule; other options keep their editor-provided values or
-defaults.
+multiple configuration files. File settings override editor settings, and
+editor settings override initialization options, for the same setting or rule;
+other options keep their values from the lower-precedence sources or defaults.
 
-For configuration sent through `initializationOptions`, use JSON:
+For configuration sent through `initializationOptions` or
+`workspace/didChangeConfiguration`, use JSON:
 
 ```json
 {
@@ -37,5 +39,6 @@ For configuration sent through `initializationOptions`, use JSON:
 
 See the [Neovim example](#neovim) for passing `init_options` through
 `vim.lsp.config`, or the [Visual Studio Code instructions](#visual-studio-code)
-for configuring the server with `just-lsp.toml`. Restart the language server
-after changing configuration.
+for configuring the server with `just-lsp.toml`. Settings sent through
+`workspace/didChangeConfiguration` take effect immediately; restart the
+language server after changing initialization options.
