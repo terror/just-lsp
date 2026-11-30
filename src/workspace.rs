@@ -6,6 +6,7 @@ pub struct Workspace {
   documents: DocumentStore,
   project_configs: HashMap<lsp::Url, Option<Config>>,
   projects: HashMap<lsp::Url, Project>,
+  settings: Config,
 }
 
 impl Workspace {
@@ -37,7 +38,7 @@ impl Workspace {
           };
 
           let analyzer = Analyzer {
-            config: Some(&self.config.merge(config)),
+            config: Some(&self.config().merge(config)),
             view: ModuleView::new(
               document,
               ModuleContext {
@@ -234,6 +235,10 @@ impl Workspace {
     Some(completion_items)
   }
 
+  fn config(&self) -> Config {
+    self.config.merge(&self.settings)
+  }
+
   fn contexts<'a>(
     projects: &[&'a Project],
     uri: &lsp::Url,
@@ -302,13 +307,13 @@ impl Workspace {
     Self::contexts(&self.root_projects(), uri)
       .first()
       .map_or_else(
-        || Some(self.config.clone()),
+        || Some(self.config()),
         |(project, _)| {
           self
             .project_configs
             .get(&project.root)
             .and_then(Option::as_ref)
-            .map(|config| self.config.merge(config))
+            .map(|config| self.config().merge(config))
         },
       )
   }
@@ -969,6 +974,10 @@ impl Workspace {
 
   pub fn set_config(&mut self, config: Config) {
     self.config = config;
+  }
+
+  pub fn set_settings(&mut self, settings: Config) {
+    self.settings = settings;
   }
 
   fn union<T: PartialEq>(
