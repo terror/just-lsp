@@ -24,6 +24,19 @@ function comma_sep1(rule) {
   return seq(rule, repeat(seq(",", rule)));
 }
 
+function arrangements(items, length) {
+  if (length === 0) {
+    return [""];
+  }
+
+  return items.flatMap((item) =>
+    arrangements(
+      items.filter((other) => other !== item),
+      length - 1,
+    ).map((rest) => item + rest),
+  );
+}
+
 module.exports = grammar({
   name: "just",
 
@@ -312,27 +325,21 @@ module.exports = grammar({
         ),
       ),
 
-    not_expression: ($) => prec(1, seq("!", $.value)),
+    not_expression: ($) => seq("!", $.value),
 
     list_literal: ($) =>
-      prec(
-        -1,
-        seq("[", optional(field("elements", $.list_elements)), "]"),
-      ),
+      seq("[", optional(field("elements", $.list_elements)), "]"),
 
     list_elements: ($) =>
-      prec.left(seq($.expression, repeat(seq(",", $.expression)), optional(","))),
+      seq(comma_sep1($.expression), optional(",")),
 
     assert_expression: ($) =>
-      prec(
-        1,
-        seq(
-          field("name", alias("assert", $.identifier)),
-          "(",
-          field("condition", $.condition),
-          optional(seq(",", field("message", $.expression))),
-          ")",
-        ),
+      seq(
+        field("name", alias("assert", $.identifier)),
+        "(",
+        field("condition", $.condition),
+        optional(seq(",", field("message", $.expression))),
+        ")",
       ),
 
     function_call: ($) =>
@@ -346,12 +353,11 @@ module.exports = grammar({
         ),
       ),
 
-    external_command: ($) =>
-      choice(seq($._backticked), seq($._indented_backticked)),
+    external_command: ($) => choice($._backticked, $._indented_backticked),
 
     // sequence      : expression ',' sequence
     //               | expression ','?
-    sequence: ($) => prec.left(seq(comma_sep1($.expression), optional(","))),
+    sequence: ($) => seq(comma_sep1($.expression), optional(",")),
 
     attribute: ($) =>
       seq(
@@ -431,8 +437,7 @@ module.exports = grammar({
 
     dependency: ($) =>
       choice(
-        field("name", $.module_path),
-        field("name", $.identifier),
+        field("name", choice($.module_path, $.identifier)),
         $.dependency_expression,
       ),
 
@@ -465,21 +470,7 @@ module.exports = grammar({
 
     recipe_line_prefix: (_) =>
       choice(
-        "@-?",
-        "@?-",
-        "-@?",
-        "-?@",
-        "?@-",
-        "?-@",
-        "@-",
-        "@?",
-        "-@",
-        "-?",
-        "?@",
-        "?-",
-        "@",
-        "-",
-        "?",
+        ...[3, 2, 1].flatMap((length) => arrangements(["@", "-", "?"], length)),
       ),
 
     // Any shebang. Needs a named field to apply injection queries correctly.
@@ -599,7 +590,7 @@ module.exports = grammar({
 
     // Numbers aren't allowed as values, but we capture them anyway as errors so
     // they don't mess up the whole syntax
-    numeric_error: (_) => /(\d+\.\d*|\d+)/,
+    numeric_error: (_) => /\d+(\.\d*)?/,
 
     // `# ...` comment
     comment: (_) => token(prec(-1, /#([^\r\n]|\r+[^\r\n])*/)),
