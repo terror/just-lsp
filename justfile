@@ -50,6 +50,12 @@ fmt-check:
 forbid:
   ./bin/forbid
 
+[group: 'test']
+[working-directory: 'fuzz']
+fuzz target='analyze' *args:
+  CC=clang CFLAGS='-fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp' \
+    cargo +nightly fuzz run --sanitizer none {{ target }} {{ args }}
+
 [group: 'dev']
 install:
   cargo install -f just-lsp
