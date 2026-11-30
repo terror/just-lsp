@@ -164,8 +164,23 @@ impl Server {
     *previous = diagnostics;
   }
 
-  async fn reload(&self, uris: &[lsp::Url]) {
-    let result = self.workspace.write().await.reload(uris);
+  pub(crate) async fn run() -> Result {
+    let (stdin, stdout) = (tokio::io::stdin(), tokio::io::stdout());
+
+    let (service, socket) = LspService::new(Server::new);
+
+    tower_lsp::Server::new(stdin, stdout, socket)
+      .serve(service)
+      .await;
+
+    Ok(())
+  }
+
+  async fn update(
+    &self,
+    f: impl FnOnce(&mut Workspace) -> Result<bool, just_lsp::Error>,
+  ) {
+    let result = f(&mut *self.workspace.write().await);
 
     if matches!(result, Ok(false)) {
       return;
@@ -181,50 +196,6 @@ impl Server {
         .log_message(lsp::MessageType::ERROR, format!("{error:#}"))
         .await;
     }
-  }
-
-  pub(crate) async fn run() -> Result {
-    let (stdin, stdout) = (tokio::io::stdin(), tokio::io::stdout());
-
-    let (service, socket) = LspService::new(Server::new);
-
-    tower_lsp::Server::new(stdin, stdout, socket)
-      .serve(service)
-      .await;
-
-    Ok(())
-  }
-
-  async fn try_did_change(
-    &self,
-    mut params: lsp::DidChangeTextDocumentParams,
-  ) -> Result {
-    params.text_document.uri = params.text_document.uri.normalize();
-
-    let result = self.workspace.write().await.change(params);
-
-    if !matches!(result, Ok(false)) {
-      self.publish_diagnostics().await;
-    }
-
-    result?;
-
-    Ok(())
-  }
-
-  async fn try_did_open(
-    &self,
-    mut params: lsp::DidOpenTextDocumentParams,
-  ) -> Result {
-    params.text_document.uri = params.text_document.uri.normalize();
-
-    let result = self.workspace.write().await.open(params);
-
-    self.publish_diagnostics().await;
-
-    result?;
-
-    Ok(())
   }
 }
 
@@ -343,13 +314,10 @@ impl LanguageServer for Server {
     )
   }
 
-  async fn did_change(&self, params: lsp::DidChangeTextDocumentParams) {
-    if let Err(error) = self.try_did_change(params).await {
-      self
-        .client
-        .log_message(lsp::MessageType::ERROR, format!("{error:#}"))
-        .await;
-    }
+  async fn did_change(&self, mut params: lsp::DidChangeTextDocumentParams) {
+    params.text_document.uri = params.text_document.uri.normalize();
+
+    self.update(|workspace| workspace.change(params)).await;
   }
 
   async fn did_change_watched_files(
@@ -362,41 +330,29 @@ impl LanguageServer for Server {
       .map(|change| change.uri.normalize())
       .collect::<Vec<_>>();
 
-    self.reload(&uris).await;
+    self.update(|workspace| workspace.reload(&uris)).await;
   }
 
   async fn did_close(&self, mut params: lsp::DidCloseTextDocumentParams) {
     params.text_document.uri = params.text_document.uri.normalize();
 
-    let result = self.workspace.write().await.close(&params);
-
-    if matches!(result, Ok(false)) {
-      return;
-    }
-
-    self.publish_diagnostics().await;
-
-    if let Err(error) = result {
-      let error = Error::from(error);
-
-      self
-        .client
-        .log_message(lsp::MessageType::ERROR, format!("{error:#}"))
-        .await;
-    }
+    self.update(|workspace| workspace.close(&params)).await;
   }
 
-  async fn did_open(&self, params: lsp::DidOpenTextDocumentParams) {
-    if let Err(error) = self.try_did_open(params).await {
-      self
-        .client
-        .log_message(lsp::MessageType::ERROR, format!("{error:#}"))
-        .await;
-    }
+  async fn did_open(&self, mut params: lsp::DidOpenTextDocumentParams) {
+    params.text_document.uri = params.text_document.uri.normalize();
+
+    self
+      .update(|workspace| workspace.open(params).map(|()| true))
+      .await;
   }
 
   async fn did_save(&self, params: lsp::DidSaveTextDocumentParams) {
-    self.reload(&[params.text_document.uri.normalize()]).await;
+    self
+      .update(|workspace| {
+        workspace.reload(&[params.text_document.uri.normalize()])
+      })
+      .await;
   }
 
   async fn document_highlight(
@@ -4056,7 +4012,7 @@ mod tests {
       lsp::Url::from_file_path(tempdir.path().join("foo.just")).unwrap();
 
     server
-      .try_did_open(lsp::DidOpenTextDocumentParams {
+      .did_open(lsp::DidOpenTextDocumentParams {
         text_document: lsp::TextDocumentItem::new(
           uri.clone(),
           "just".into(),
@@ -4064,7 +4020,7 @@ mod tests {
           "foo := 'bar'\nbar: baz\n".into(),
         ),
       })
-      .await?;
+      .await;
 
     let workspace = server.workspace.read().await;
 
