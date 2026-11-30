@@ -50,7 +50,7 @@ impl Server {
           lsp::SemanticTokensOptions {
             legend: tokenizer::Tokenizer::legend().clone(),
             full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-            range: None,
+            range: Some(true),
             ..Default::default()
           },
         ),
@@ -178,6 +178,32 @@ impl Server {
       .await;
 
     Ok(())
+  }
+
+  async fn semantic_tokens(
+    &self,
+    uri: &lsp::Url,
+    range: Option<lsp::Range>,
+  ) -> Option<lsp::SemanticTokens> {
+    let workspace = self.workspace.read().await;
+
+    match Tokenizer::new(workspace.open_document(uri)?).tokenize(range) {
+      Ok(data) => Some(lsp::SemanticTokens {
+        data,
+        result_id: None,
+      }),
+      Err(error) => {
+        self
+          .client
+          .log_message(
+            lsp::MessageType::ERROR,
+            format!("Failed to compute semantic tokens: {error}"),
+          )
+          .await;
+
+        None
+      }
+    }
   }
 
   async fn update(
@@ -631,35 +657,27 @@ impl LanguageServer for Server {
     &self,
     params: lsp::SemanticTokensParams,
   ) -> Result<Option<lsp::SemanticTokensResult>, jsonrpc::Error> {
-    let uri = params.text_document.uri.normalize();
+    Ok(
+      self
+        .semantic_tokens(&params.text_document.uri.normalize(), None)
+        .await
+        .map(lsp::SemanticTokensResult::Tokens),
+    )
+  }
 
-    let workspace = self.workspace.read().await;
-
-    if let Some(document) = workspace.open_document(&uri) {
-      let tokenizer = Tokenizer::new(document);
-
-      match tokenizer.tokenize() {
-        Ok(data) => {
-          return Ok(Some(lsp::SemanticTokensResult::Tokens(
-            lsp::SemanticTokens {
-              data,
-              result_id: None,
-            },
-          )));
-        }
-        Err(error) => {
-          self
-            .client
-            .log_message(
-              lsp::MessageType::ERROR,
-              format!("Failed to compute semantic tokens: {error}"),
-            )
-            .await;
-        }
-      }
-    }
-
-    Ok(None)
+  async fn semantic_tokens_range(
+    &self,
+    params: lsp::SemanticTokensRangeParams,
+  ) -> Result<Option<lsp::SemanticTokensRangeResult>, jsonrpc::Error> {
+    Ok(
+      self
+        .semantic_tokens(
+          &params.text_document.uri.normalize(),
+          Some(params.range),
+        )
+        .await
+        .map(lsp::SemanticTokensRangeResult::Tokens),
+    )
   }
 
   async fn shutdown(&self) -> Result<(), jsonrpc::Error> {
@@ -4802,6 +4820,46 @@ mod tests {
             data: vec![
               lsp::SemanticToken {
                 delta_line: 0,
+                delta_start: 0,
+                length: 3,
+                token_type: 6,
+                token_modifiers_bitset: 1,
+              },
+              lsp::SemanticToken {
+                delta_line: 0,
+                delta_start: 3,
+                length: 1,
+                token_type: 3,
+                token_modifiers_bitset: 0,
+              },
+            ],
+          },
+        ))),
+      )
+      .run()
+      .await
+  }
+
+  #[tokio::test]
+  async fn semantic_tokens_range() -> Result {
+    Test::new()
+      .initialize()
+      .open("file:///test.just", "foo:\nbar:\n")
+      .request::<request::SemanticTokensRangeRequest>(
+        lsp::SemanticTokensRangeParams {
+          text_document: lsp::TextDocumentIdentifier::new(
+            "file:///test.just".parse().unwrap(),
+          ),
+          range: lsp::Range::at(1, 0, 2, 0),
+          work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+          partial_result_params: lsp::PartialResultParams::default(),
+        },
+        Ok(Some(lsp::SemanticTokensRangeResult::Tokens(
+          lsp::SemanticTokens {
+            result_id: None,
+            data: vec![
+              lsp::SemanticToken {
+                delta_line: 1,
                 delta_start: 0,
                 length: 3,
                 token_type: 6,
