@@ -66,10 +66,10 @@ jobs:
         tool: cargo-fuzz
 
     - name: Build
-      run: cargo fuzz build --sanitizer none
+      run: cargo fuzz build --sanitizer none --target x86_64-unknown-linux-gnu
 
     - name: Regressions
-      run: cargo fuzz run --sanitizer none parse regressions/parse -- -runs=0
+      run: cargo fuzz run --sanitizer none --target x86_64-unknown-linux-gnu parse regressions/parse -- -runs=0
 
   lint:
     runs-on: ubuntu-latest
