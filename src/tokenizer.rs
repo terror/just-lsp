@@ -95,6 +95,14 @@ struct Token {
   type_index: u32,
 }
 
+impl Token {
+  fn overlaps(&self, range: lsp::Range) -> bool {
+    lsp::Position::new(self.line, self.start_character) < range.end
+      && range.start
+        < lsp::Position::new(self.line, self.start_character + self.length)
+  }
+}
+
 #[derive(Clone, Copy)]
 struct TokenMap {
   modifiers_bitset: u32,
@@ -247,7 +255,10 @@ impl<'doc> Tokenizer<'doc> {
       .expect("Token type missing from legend")
   }
 
-  pub(crate) fn tokenize(&self) -> Result<Vec<lsp::SemanticToken>> {
+  pub(crate) fn tokenize(
+    &self,
+    range: Option<lsp::Range>,
+  ) -> Result<Vec<lsp::SemanticToken>> {
     let mut highlighter = Highlighter::new();
 
     highlighter
@@ -304,6 +315,7 @@ impl<'doc> Tokenizer<'doc> {
       .collect::<Result<Vec<_>>>()?
       .into_iter()
       .flatten()
+      .filter(|token| range.is_none_or(|range| token.overlaps(range)))
       .collect();
 
     Ok(Self::encode_tokens(tokens))
@@ -345,7 +357,9 @@ mod tests {
   }
 
   fn tokenize(source: &str) -> Vec<Expected> {
-    let tokens = Tokenizer::new(&Document::from(source)).tokenize().unwrap();
+    let tokens = Tokenizer::new(&Document::from(source))
+      .tokenize(None)
+      .unwrap();
 
     let (mut line, mut start) = (0u32, 0u32);
 
