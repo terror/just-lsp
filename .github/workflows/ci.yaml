@@ -43,6 +43,34 @@ jobs:
         flags: unit
         fail_ci_if_error: true
 
+  fuzz:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: fuzz
+
+    env:
+      CC: clang
+      CFLAGS: -fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: nightly
+
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-fuzz
+
+    - name: Build
+      run: cargo fuzz build --sanitizer none
+
+    - name: Regressions
+      run: cargo fuzz run --sanitizer none parse regressions/parse -- -runs=0
+
   lint:
     runs-on: ubuntu-latest
 
