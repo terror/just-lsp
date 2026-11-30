@@ -994,30 +994,6 @@ impl Document {
       .collect()
   }
 
-  #[must_use]
-  pub fn selection_range(
-    &self,
-    position: lsp::Position,
-  ) -> Option<lsp::SelectionRange> {
-    successors(self.node_at_position(position), Node::parent)
-      .map(|node| self.get_range(&node))
-      .fold(Vec::new(), |mut ranges, range| {
-        if ranges.last() != Some(&range) {
-          ranges.push(range);
-        }
-
-        ranges
-      })
-      .into_iter()
-      .rev()
-      .fold(None, |parent, range| {
-        Some(lsp::SelectionRange {
-          range,
-          parent: parent.map(Box::new),
-        })
-      })
-  }
-
   /// Returns the setting declarations in source order.
   ///
   /// Values retain their source text. A boolean flag with no explicit value
@@ -3720,25 +3696,6 @@ mod tests {
         range: lsp::Range::at(0, 0, 2, 0),
         shebang: None,
       }
-    );
-  }
-
-  #[test]
-  fn selection_range() {
-    let document = Document::from("foo := bar(baz)\n");
-
-    assert_eq!(
-      document.selection_range(lsp::Position::new(0, 12)),
-      Some(lsp::SelectionRange {
-        range: lsp::Range::at(0, 11, 0, 14),
-        parent: Some(Box::new(lsp::SelectionRange {
-          range: lsp::Range::at(0, 7, 0, 15),
-          parent: Some(Box::new(lsp::SelectionRange {
-            range: lsp::Range::at(0, 0, 1, 0),
-            parent: None,
-          })),
-        })),
-      }),
     );
   }
 }

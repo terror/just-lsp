@@ -945,7 +945,25 @@ impl Workspace {
 
     positions
       .iter()
-      .map(|position| document.selection_range(*position))
+      .map(|position| {
+        successors(document.node_at_position(*position), Node::parent)
+          .map(|node| document.get_range(&node))
+          .fold(Vec::new(), |mut ranges, range| {
+            if ranges.last() != Some(&range) {
+              ranges.push(range);
+            }
+
+            ranges
+          })
+          .into_iter()
+          .rev()
+          .fold(None, |parent, range| {
+            Some(lsp::SelectionRange {
+              range,
+              parent: parent.map(Box::new),
+            })
+          })
+      })
       .collect()
   }
 

@@ -4746,15 +4746,18 @@ mod tests {
   async fn selection_range() -> Result {
     Test::new()
       .initialize()
-      .open("file:///test.just", "foo := bar\n")
+      .open("file:///test.just", "foo := bar(baz)\n")
       .selection_range(
         "file:///test.just",
-        vec![lsp::Position::new(0, 8)],
+        vec![lsp::Position::new(0, 12)],
         Some(vec![lsp::SelectionRange {
-          range: lsp::Range::at(0, 7, 0, 10),
+          range: lsp::Range::at(0, 11, 0, 14),
           parent: Some(Box::new(lsp::SelectionRange {
-            range: lsp::Range::at(0, 0, 1, 0),
-            parent: None,
+            range: lsp::Range::at(0, 7, 0, 15),
+            parent: Some(Box::new(lsp::SelectionRange {
+              range: lsp::Range::at(0, 0, 1, 0),
+              parent: None,
+            })),
           })),
         }]),
       )
