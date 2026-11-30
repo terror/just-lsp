@@ -325,90 +325,7 @@ impl Workspace {
     &self,
     uri: &lsp::Url,
   ) -> Option<Vec<lsp::DocumentSymbol>> {
-    let document = self.documents.get_open(uri)?;
-
-    let mut symbols = Vec::new();
-
-    for recipe in document.recipes() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: recipe.name.value,
-        detail: None,
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: recipe.range,
-        selection_range: recipe.name.range,
-        children: None,
-      });
-    }
-
-    for alias in document.aliases() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: alias.name.value,
-        detail: Some(format!("alias for {}", alias.value)),
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: alias.range,
-        selection_range: alias.name.range,
-        children: None,
-      });
-    }
-
-    for variable in document.variables() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: variable.name.value,
-        detail: None,
-        kind: lsp::SymbolKind::VARIABLE,
-        tags: None,
-        deprecated: None,
-        range: variable.range,
-        selection_range: variable.name.range,
-        children: None,
-      });
-    }
-
-    for function in document.functions() {
-      let parameters = function
-        .parameters
-        .iter()
-        .map(|parameter| parameter.value.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: function.name.value,
-        detail: Some(format!("({parameters})")),
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: function.range,
-        selection_range: function.name.range,
-        children: None,
-      });
-    }
-
-    for setting in document.settings() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: setting.name.value,
-        detail: Some(setting.kind.to_string()),
-        kind: lsp::SymbolKind::PROPERTY,
-        tags: None,
-        deprecated: None,
-        range: setting.range,
-        selection_range: setting.range,
-        children: None,
-      });
-    }
-
-    symbols.sort_by_key(|s| s.range.start);
-
-    Some(symbols)
+    self.documents.get_open(uri).map(Self::symbols)
   }
 
   #[must_use]
@@ -971,6 +888,91 @@ impl Workspace {
     self.config = config;
   }
 
+  fn symbols(document: &Document) -> Vec<lsp::DocumentSymbol> {
+    let mut symbols = Vec::new();
+
+    for recipe in document.recipes() {
+      #[allow(deprecated)]
+      symbols.push(lsp::DocumentSymbol {
+        name: recipe.name.value,
+        detail: None,
+        kind: lsp::SymbolKind::FUNCTION,
+        tags: None,
+        deprecated: None,
+        range: recipe.range,
+        selection_range: recipe.name.range,
+        children: None,
+      });
+    }
+
+    for alias in document.aliases() {
+      #[allow(deprecated)]
+      symbols.push(lsp::DocumentSymbol {
+        name: alias.name.value,
+        detail: Some(format!("alias for {}", alias.value)),
+        kind: lsp::SymbolKind::FUNCTION,
+        tags: None,
+        deprecated: None,
+        range: alias.range,
+        selection_range: alias.name.range,
+        children: None,
+      });
+    }
+
+    for variable in document.variables() {
+      #[allow(deprecated)]
+      symbols.push(lsp::DocumentSymbol {
+        name: variable.name.value,
+        detail: None,
+        kind: lsp::SymbolKind::VARIABLE,
+        tags: None,
+        deprecated: None,
+        range: variable.range,
+        selection_range: variable.name.range,
+        children: None,
+      });
+    }
+
+    for function in document.functions() {
+      let parameters = function
+        .parameters
+        .iter()
+        .map(|parameter| parameter.value.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+
+      #[allow(deprecated)]
+      symbols.push(lsp::DocumentSymbol {
+        name: function.name.value,
+        detail: Some(format!("({parameters})")),
+        kind: lsp::SymbolKind::FUNCTION,
+        tags: None,
+        deprecated: None,
+        range: function.range,
+        selection_range: function.name.range,
+        children: None,
+      });
+    }
+
+    for setting in document.settings() {
+      #[allow(deprecated)]
+      symbols.push(lsp::DocumentSymbol {
+        name: setting.name.value,
+        detail: Some(setting.kind.to_string()),
+        kind: lsp::SymbolKind::PROPERTY,
+        tags: None,
+        deprecated: None,
+        range: setting.range,
+        selection_range: setting.range,
+        children: None,
+      });
+    }
+
+    symbols.sort_by_key(|s| s.range.start);
+
+    symbols
+  }
+
   fn union<T: PartialEq>(
     results: impl IntoIterator<Item = Vec<T>>,
   ) -> Option<Vec<T>> {
@@ -1008,6 +1010,39 @@ impl Workspace {
             project,
           },
         )
+      })
+      .collect()
+  }
+
+  #[must_use]
+  #[allow(deprecated)]
+  pub fn workspace_symbols(&self, query: &str) -> Vec<lsp::SymbolInformation> {
+    let query = query.to_lowercase();
+
+    let mut documents = self.documents.documents().collect::<Vec<_>>();
+
+    documents.sort_by(|a, b| a.uri.cmp(&b.uri));
+
+    documents
+      .into_iter()
+      .flat_map(|document| {
+        Self::symbols(document)
+          .into_iter()
+          .filter(|symbol| {
+            let mut name = symbol.name.chars().flat_map(char::to_lowercase);
+            query.chars().all(|c| name.any(|n| n == c))
+          })
+          .map(|symbol| lsp::SymbolInformation {
+            name: symbol.name,
+            kind: symbol.kind,
+            tags: None,
+            deprecated: None,
+            location: lsp::Location::new(
+              document.uri.clone(),
+              symbol.selection_range,
+            ),
+            container_name: None,
+          })
       })
       .collect()
   }
