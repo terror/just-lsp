@@ -427,26 +427,16 @@ impl Workspace {
       document
         .recipes()
         .into_iter()
-        .map(|recipe| {
-          let start_line = recipe.range.start.line;
-
-          let end_line = recipe.range.end.line;
-
-          if end_line > start_line {
-            lsp::FoldingRange {
-              start_line,
-              end_line: end_line.saturating_sub(1),
-              kind: Some(lsp::FoldingRangeKind::Region),
-              ..Default::default()
-            }
-          } else {
-            lsp::FoldingRange {
-              start_line,
-              end_line: start_line,
-              kind: Some(lsp::FoldingRangeKind::Region),
-              ..Default::default()
-            }
-          }
+        .map(|recipe| lsp::FoldingRange {
+          start_line: recipe.range.start.line,
+          end_line: recipe
+            .range
+            .end
+            .line
+            .saturating_sub(1)
+            .max(recipe.range.start.line),
+          kind: Some(lsp::FoldingRangeKind::Region),
+          ..Default::default()
         })
         .collect(),
     )
