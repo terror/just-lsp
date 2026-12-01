@@ -107,6 +107,26 @@ impl ModuleDeclaration {
       .collect()
   }
 
+  pub(crate) fn from_node(node: &Node, document: &Document) -> Option<Self> {
+    let name_node = node.child_by_field_name("name")?;
+
+    let path = node.find("^string").map(|path_node| TextNode {
+      range: document.get_range(&path_node),
+      value: document.get_node_text(&path_node),
+    });
+
+    Some(Self {
+      attributes: document.get_attributes(node),
+      name: TextNode {
+        range: document.get_range(&name_node),
+        value: document.get_node_text(&name_node),
+      },
+      optional: node.find("^?").is_some(),
+      path,
+      range: document.get_range(node),
+    })
+  }
+
   pub(crate) fn is_dynamic(&self) -> bool {
     self
       .path

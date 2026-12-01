@@ -9,6 +9,20 @@ pub struct Import {
 }
 
 impl Import {
+  pub(crate) fn from_node(node: &Node, document: &Document) -> Option<Self> {
+    let path_node = node.find("^string")?;
+
+    Some(Self {
+      attributes: document.get_attributes(node),
+      optional: node.find("^?").is_some(),
+      path: TextNode {
+        range: document.get_range(&path_node),
+        value: document.get_node_text(&path_node),
+      },
+      range: document.get_range(node),
+    })
+  }
+
   #[must_use]
   pub fn is_dynamic(&self) -> bool {
     self.path.value.starts_with('f')
