@@ -135,33 +135,6 @@ impl Recipe {
       && (!optional_variadic || min > 0)
   }
 
-  /// Returns the nonblank body entries of `recipe` in source order.
-  ///
-  /// Entries split at `\n` outside interpolations, including escaped newlines.
-  /// The separating `\n` is omitted; indentation, comments, shebangs, and
-  /// newlines inside interpolations are preserved. Each entry includes its
-  /// source range.
-  ///
-  /// Returns an empty vector if `recipe` has no body node.
-  ///
-  /// # Example
-  ///
-  /// ```
-  /// use just_lsp::Document;
-  ///
-  /// let document = Document::from("foo:\n  {{'\nbar\n'}}\n\n  baz\n");
-  ///
-  /// let recipes = document.recipes();
-  ///
-  /// assert_eq!(
-  ///   recipes[0]
-  ///     .body
-  ///     .iter()
-  ///     .map(|line| line.value.as_str())
-  ///     .collect::<Vec<_>>(),
-  ///   ["  {{'\nbar\n'}}", "  baz"],
-  /// );
-  /// ```
   fn parse_body(recipe: &Node, document: &Document) -> Vec<TextNode> {
     let Some(node) = recipe.find("^recipe_body") else {
       return Vec::new();
