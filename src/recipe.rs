@@ -33,6 +33,67 @@ impl Recipe {
     }
   }
 
+  pub(crate) fn from_node(node: &Node, document: &Document) -> Option<Self> {
+    let name_node = node.find("recipe_header > identifier")?;
+
+    let dependencies = node.find("recipe_header > dependencies").map_or_else(
+      Vec::new,
+      |dependencies_node| {
+        let mut cursor = dependencies_node.walk();
+
+        dependencies_node
+          .children(&mut cursor)
+          .scan(DependencyPhase::Prior, |phase, node| {
+            if node.kind() == "&&" {
+              *phase = DependencyPhase::Subsequent;
+            }
+
+            Some((node, *phase))
+          })
+          .filter(|(node, _)| node.kind() == "dependency")
+          .filter_map(|(node, phase)| {
+            Dependency::from_node(&node, document, phase)
+          })
+          .collect()
+      },
+    );
+
+    let parameters = node.find("recipe_header > parameters").map_or_else(
+      Vec::new,
+      |parameters_node| {
+        parameters_node
+          .find_all("^parameter, ^variadic_parameter")
+          .iter()
+          .filter_map(|parameter_node| {
+            Parameter::from_node(parameter_node, document)
+          })
+          .collect()
+      },
+    );
+
+    let shebang =
+      node
+        .find("recipe_body > shebang")
+        .map(|shebang_node| TextNode {
+          range: document.get_range(&shebang_node),
+          value: document.get_node_text(&shebang_node),
+        });
+
+    Some(Self {
+      name: TextNode {
+        range: document.get_range(&name_node),
+        value: document.get_node_text(&name_node),
+      },
+      attributes: document.get_attributes(node),
+      body: Self::parse_body(node, document),
+      dependencies,
+      content: document.get_node_text(node).trim().to_string(),
+      parameters,
+      range: document.get_range(node),
+      shebang,
+    })
+  }
+
   fn has_required_parameters(&self) -> bool {
     self
       .parameters
@@ -72,6 +133,57 @@ impl Recipe {
     parameter.default_value.is_none()
       && keyword("flag").is_none()
       && (!optional_variadic || min > 0)
+  }
+
+  fn parse_body(recipe: &Node, document: &Document) -> Vec<TextNode> {
+    let Some(node) = recipe.find("^recipe_body") else {
+      return Vec::new();
+    };
+
+    let interpolations = node.find_all("interpolation");
+
+    let offset = node.start_byte() - node.start_position().column;
+
+    let ends = document
+      .content
+      .byte_slice(offset..node.end_byte())
+      .bytes()
+      .enumerate()
+      .filter_map(|(index, byte)| (byte == b'\n').then_some(offset + index))
+      .chain(once(node.end_byte()));
+
+    let mut start = offset;
+
+    let mut body = Vec::new();
+
+    for end in ends {
+      if interpolations
+        .iter()
+        .any(|node| node.byte_range().contains(&end))
+      {
+        continue;
+      }
+
+      let range = start..end;
+
+      start = end + 1;
+
+      let value = document.content.byte_slice(range.clone()).to_string();
+
+      if value.trim().is_empty() {
+        continue;
+      }
+
+      body.push(TextNode {
+        value,
+        range: lsp::Range {
+          start: document.content.byte_to_lsp_position(range.start),
+          end: document.content.byte_to_lsp_position(range.end),
+        },
+      });
+    }
+
+    body
   }
 
   #[must_use]

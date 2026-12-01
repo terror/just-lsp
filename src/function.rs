@@ -34,4 +34,37 @@ impl Function {
       ..Default::default()
     }
   }
+
+  pub(crate) fn from_node(node: &Node, document: &Document) -> Option<Self> {
+    let name_node = node.child_by_field_name("name")?;
+
+    let parameters = node.child_by_field_name("parameters").map_or_default(
+      |parameters_node| {
+        parameters_node
+          .find_all("^identifier")
+          .iter()
+          .map(|parameter_node| TextNode {
+            range: document.get_range(parameter_node),
+            value: document.get_node_text(parameter_node),
+          })
+          .collect::<Vec<_>>()
+      },
+    );
+
+    let body = node
+      .child_by_field_name("body")
+      .map_or_default(|body_node| document.get_node_text(&body_node));
+
+    Some(Self {
+      attributes: document.get_attributes(node),
+      name: TextNode {
+        range: document.get_range(&name_node),
+        value: document.get_node_text(&name_node),
+      },
+      parameters,
+      body,
+      content: document.get_node_text(node).trim().to_string(),
+      range: document.get_range(node),
+    })
+  }
 }

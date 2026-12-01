@@ -214,13 +214,7 @@ impl Bindings {
       recipe_node.find("recipe_header > parameters")
     {
       for node in parameters_node.find_all("^parameter, ^variadic_parameter") {
-        let parameter_node = if node.kind() == "variadic_parameter" {
-          node.find("parameter")
-        } else {
-          Some(node)
-        };
-
-        let Some(parameter_node) = parameter_node else {
+        let Some(parameter_node) = Parameter::unwrap_variadic(&node) else {
           continue;
         };
 

@@ -26,4 +26,25 @@ impl Variable {
       ..Default::default()
     }
   }
+
+  pub(crate) fn from_node(node: &Node, document: &Document) -> Option<Self> {
+    let identifier_node = node.child_by_field_name("left")?;
+
+    let attribute_node = node
+      .parent()
+      .filter(|parent| matches!(parent.kind(), "eager" | "export"))
+      .unwrap_or(*node);
+
+    Some(Self {
+      attributes: document.get_attributes(&attribute_node),
+      name: TextNode {
+        range: document.get_range(&identifier_node),
+        value: document.get_node_text(&identifier_node),
+      },
+      eager: identifier_node.get_parent("eager").is_some(),
+      export: identifier_node.get_parent("export").is_some(),
+      content: document.get_node_text(node).trim().to_string(),
+      range: document.get_range(node),
+    })
+  }
 }

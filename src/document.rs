@@ -33,22 +33,7 @@ impl Document {
       .root_node()
       .find_all("alias")
       .iter()
-      .filter_map(|alias_node| {
-        let (name_node, value_node) = (
-          alias_node.child_by_field_name("left")?,
-          alias_node.child_by_field_name("right")?,
-        );
-
-        Some(Alias {
-          attributes: self.get_attributes(alias_node),
-          name: TextNode {
-            range: self.get_range(&name_node),
-            value: self.get_node_text(&name_node),
-          },
-          value: Namepath::from_node(&value_node, self),
-          range: self.get_range(alias_node),
-        })
-      })
+      .filter_map(|node| Alias::from_node(node, self))
       .collect()
   }
 
@@ -264,33 +249,8 @@ impl Document {
       .tree
       .root_node()
       .find_all("function_call")
-      .into_iter()
-      .filter_map(|function_call_node| {
-        let identifier_node = function_call_node.find("identifier")?;
-
-        let arguments =
-          function_call_node
-            .find("sequence")
-            .map_or_default(|sequence| {
-              sequence
-                .find_all("^expression")
-                .into_iter()
-                .map(|argument_node| TextNode {
-                  range: self.get_range(&argument_node),
-                  value: self.get_node_text(&argument_node),
-                })
-                .collect::<Vec<_>>()
-            });
-
-        Some(FunctionCall {
-          name: TextNode {
-            range: self.get_range(&identifier_node),
-            value: self.get_node_text(&identifier_node),
-          },
-          arguments,
-          range: self.get_range(&function_call_node),
-        })
-      })
+      .iter()
+      .filter_map(|node| FunctionCall::from_node(node, self))
       .collect()
   }
 
@@ -320,38 +280,7 @@ impl Document {
       .root_node()
       .find_all("function_definition")
       .iter()
-      .filter_map(|function_node| {
-        let name_node = function_node.child_by_field_name("name")?;
-
-        let parameters = function_node
-          .child_by_field_name("parameters")
-          .map_or_default(|params_node| {
-            params_node
-              .find_all("^identifier")
-              .iter()
-              .map(|param_node| TextNode {
-                range: self.get_range(param_node),
-                value: self.get_node_text(param_node),
-              })
-              .collect::<Vec<_>>()
-          });
-
-        let body = function_node
-          .child_by_field_name("body")
-          .map_or_default(|body_node| self.get_node_text(&body_node));
-
-        Some(Function {
-          attributes: self.get_attributes(function_node),
-          name: TextNode {
-            range: self.get_range(&name_node),
-            value: self.get_node_text(&name_node),
-          },
-          parameters,
-          body,
-          content: self.get_node_text(function_node).trim().to_string(),
-          range: self.get_range(function_node),
-        })
-      })
+      .filter_map(|node| Function::from_node(node, self))
       .collect()
   }
 
@@ -546,84 +475,6 @@ impl Document {
     }
   }
 
-  /// Returns the nonblank body entries of `recipe` in source order.
-  ///
-  /// Entries split at `\n` outside interpolations, including escaped newlines.
-  /// The separating `\n` is omitted; indentation, comments, shebangs, and
-  /// newlines inside interpolations are preserved. Each entry includes its
-  /// source range.
-  ///
-  /// Returns an empty vector if `recipe` has no body node.
-  ///
-  /// # Example
-  ///
-  /// ```
-  /// use just_lsp::Document;
-  ///
-  /// let document = Document::from("foo:\n  {{'\nbar\n'}}\n\n  baz\n");
-  ///
-  /// let recipes = document.recipes();
-  ///
-  /// assert_eq!(
-  ///   recipes[0]
-  ///     .body
-  ///     .iter()
-  ///     .map(|line| line.value.as_str())
-  ///     .collect::<Vec<_>>(),
-  ///   ["  {{'\nbar\n'}}", "  baz"],
-  /// );
-  /// ```
-  fn get_recipe_body(&self, recipe: &Node) -> Vec<TextNode> {
-    let Some(node) = recipe.find("^recipe_body") else {
-      return Vec::new();
-    };
-
-    let interpolations = node.find_all("interpolation");
-
-    let offset = node.start_byte() - node.start_position().column;
-
-    let ends = self
-      .content
-      .byte_slice(offset..node.end_byte())
-      .bytes()
-      .enumerate()
-      .filter_map(|(index, byte)| (byte == b'\n').then_some(offset + index))
-      .chain(once(node.end_byte()));
-
-    let mut start = offset;
-
-    let mut body = Vec::new();
-
-    for end in ends {
-      if interpolations
-        .iter()
-        .any(|node| node.byte_range().contains(&end))
-      {
-        continue;
-      }
-
-      let range = start..end;
-
-      start = end + 1;
-
-      let value = self.content.byte_slice(range.clone()).to_string();
-
-      if value.trim().is_empty() {
-        continue;
-      }
-
-      body.push(TextNode {
-        value,
-        range: lsp::Range {
-          start: self.content.byte_to_lsp_position(range.start),
-          end: self.content.byte_to_lsp_position(range.end),
-        },
-      });
-    }
-
-    body
-  }
-
   /// Returns the import declarations in source order.
   ///
   /// Paths retain their source spelling, including quotes and any string
@@ -650,19 +501,7 @@ impl Document {
       .root_node()
       .find_all("import")
       .iter()
-      .filter_map(|import_node| {
-        let path_node = import_node.find("^string")?;
-
-        Some(Import {
-          attributes: self.get_attributes(import_node),
-          optional: import_node.find("^?").is_some(),
-          path: TextNode {
-            range: self.get_range(&path_node),
-            value: self.get_node_text(&path_node),
-          },
-          range: self.get_range(import_node),
-        })
-      })
+      .filter_map(|node| Import::from_node(node, self))
       .collect()
   }
 
@@ -737,25 +576,7 @@ impl Document {
       .root_node()
       .find_all("module")
       .iter()
-      .filter_map(|module_node| {
-        let name_node = module_node.child_by_field_name("name")?;
-
-        let path = module_node.find("^string").map(|path_node| TextNode {
-          range: self.get_range(&path_node),
-          value: self.get_node_text(&path_node),
-        });
-
-        Some(ModuleDeclaration {
-          attributes: self.get_attributes(module_node),
-          name: TextNode {
-            range: self.get_range(&name_node),
-            value: self.get_node_text(&name_node),
-          },
-          optional: module_node.find("^?").is_some(),
-          path,
-          range: self.get_range(module_node),
-        })
-      })
+      .filter_map(|node| ModuleDeclaration::from_node(node, self))
       .collect()
   }
 
@@ -931,66 +752,7 @@ impl Document {
       .root_node()
       .find_all("recipe")
       .iter()
-      .filter_map(|recipe_node| {
-        let name_node = recipe_node.find("recipe_header > identifier")?;
-
-        let recipe_name = TextNode {
-          range: self.get_range(&name_node),
-          value: self.get_node_text(&name_node),
-        };
-
-        let dependencies = recipe_node
-          .find("recipe_header > dependencies")
-          .map_or_else(Vec::new, |dependencies_node| {
-            let mut cursor = dependencies_node.walk();
-
-            dependencies_node
-              .children(&mut cursor)
-              .scan(DependencyPhase::Prior, |phase, node| {
-                if node.kind() == "&&" {
-                  *phase = DependencyPhase::Subsequent;
-                }
-
-                Some((node, *phase))
-              })
-              .filter(|(node, _)| node.kind() == "dependency")
-              .filter_map(|(node, phase)| {
-                Dependency::from_node(&node, self, phase)
-              })
-              .collect()
-          });
-
-        let parameters = recipe_node
-          .find("recipe_header > parameters")
-          .map_or_else(Vec::new, |parameters_node| {
-            parameters_node
-              .find_all("^parameter, ^variadic_parameter")
-              .iter()
-              .filter_map(|parameter_node| {
-                Parameter::from_node(parameter_node, self)
-              })
-              .collect()
-          });
-
-        let shebang =
-          recipe_node
-            .find("recipe_body > shebang")
-            .map(|shebang_node| TextNode {
-              range: self.get_range(&shebang_node),
-              value: self.get_node_text(&shebang_node),
-            });
-
-        Some(Recipe {
-          name: recipe_name,
-          attributes: self.get_attributes(recipe_node),
-          body: self.get_recipe_body(recipe_node),
-          dependencies,
-          content: self.get_node_text(recipe_node).trim().to_string(),
-          parameters,
-          range: self.get_range(recipe_node),
-          shebang,
-        })
-      })
+      .filter_map(|node| Recipe::from_node(node, self))
       .collect()
   }
 
@@ -1053,18 +815,7 @@ impl Document {
       .root_node()
       .find_all("unexport")
       .iter()
-      .filter_map(|unexport_node| {
-        let name_node = unexport_node.child_by_field_name("name")?;
-
-        Some(Unexport {
-          attributes: self.get_attributes(unexport_node),
-          name: TextNode {
-            range: self.get_range(&name_node),
-            value: self.get_node_text(&name_node),
-          },
-          range: self.get_range(unexport_node),
-        })
-      })
+      .filter_map(|node| Unexport::from_node(node, self))
       .collect()
   }
 
@@ -1096,26 +847,7 @@ impl Document {
       .root_node()
       .find_all("assignment")
       .iter()
-      .filter_map(|assignment_node| {
-        let identifier_node = assignment_node.child_by_field_name("left")?;
-
-        let attribute_node = assignment_node
-          .parent()
-          .filter(|parent| matches!(parent.kind(), "eager" | "export"))
-          .unwrap_or(*assignment_node);
-
-        Some(Variable {
-          attributes: self.get_attributes(&attribute_node),
-          name: TextNode {
-            range: self.get_range(&identifier_node),
-            value: self.get_node_text(&identifier_node),
-          },
-          eager: identifier_node.get_parent("eager").is_some(),
-          export: identifier_node.get_parent("export").is_some(),
-          content: self.get_node_text(assignment_node).trim().to_string(),
-          range: self.get_range(assignment_node),
-        })
-      })
+      .filter_map(|node| Variable::from_node(node, self))
       .collect()
   }
 }

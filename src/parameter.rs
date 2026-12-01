@@ -25,19 +25,19 @@ pub struct Parameter {
 impl Parameter {
   #[must_use]
   pub fn from_node(node: &Node, document: &Document) -> Option<Self> {
-    let (parameter_node, kind) = if node.kind() == "variadic_parameter" {
+    let kind = if node.kind() == "variadic_parameter" {
       let kleene = document.get_node_text(&node.child_by_field_name("kleene")?);
 
-      let kind = match kleene.as_str() {
+      match kleene.as_str() {
         "+" => ParameterKind::Variadic(VariadicType::OneOrMore),
         "*" => ParameterKind::Variadic(VariadicType::ZeroOrMore),
         _ => return None,
-      };
-
-      (node.find("^parameter")?, kind)
+      }
     } else {
-      (*node, ParameterKind::Normal)
+      ParameterKind::Normal
     };
+
+    let parameter_node = Self::unwrap_variadic(node)?;
 
     let export = parameter_node
       .child(0)
@@ -58,5 +58,13 @@ impl Parameter {
       content: document.get_node_text(node).trim().to_string(),
       range: document.get_range(node),
     })
+  }
+
+  pub(crate) fn unwrap_variadic<'a>(node: &'a Node) -> Option<Node<'a>> {
+    if node.kind() == "variadic_parameter" {
+      node.find("^parameter")
+    } else {
+      Some(*node)
+    }
   }
 }
