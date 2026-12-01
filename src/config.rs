@@ -65,17 +65,6 @@ pub enum RuleLevel {
   Warning,
 }
 
-impl From<RuleLevel> for lsp::DiagnosticSeverity {
-  fn from(value: RuleLevel) -> Self {
-    match value {
-      RuleLevel::Error => Self::ERROR,
-      RuleLevel::Hint | RuleLevel::Off => Self::HINT,
-      RuleLevel::Information => Self::INFORMATION,
-      RuleLevel::Warning => Self::WARNING,
-    }
-  }
-}
-
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(untagged)]
 pub enum RuleConfig {
@@ -108,8 +97,13 @@ impl RuleConfig {
   ) -> Option<lsp::DiagnosticSeverity> {
     match self.level() {
       None => Some(default),
+      Some(RuleLevel::Error) => Some(lsp::DiagnosticSeverity::ERROR),
+      Some(RuleLevel::Hint) => Some(lsp::DiagnosticSeverity::HINT),
+      Some(RuleLevel::Information) => {
+        Some(lsp::DiagnosticSeverity::INFORMATION)
+      }
       Some(RuleLevel::Off) => None,
-      Some(level) => Some(level.into()),
+      Some(RuleLevel::Warning) => Some(lsp::DiagnosticSeverity::WARNING),
     }
   }
 }

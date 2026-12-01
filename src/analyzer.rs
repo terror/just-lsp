@@ -63,22 +63,20 @@ impl Analyzer<'_> {
     let mut diagnostics = inventory::iter::<&dyn Rule>
       .into_iter()
       .flat_map(|rule| {
-        let rule_config = config.rule_config(rule.id());
-
-        if !rule.enabled(&rule_config) {
+        let Some(severity) =
+          config.rule_config(rule.id()).severity(rule.severity())
+        else {
           return Vec::new();
-        }
+        };
 
         rule
           .run(&context)
           .into_iter()
-          .filter_map(move |diagnostic| {
-            Some(Diagnostic {
-              id: rule.id(),
-              display: rule.title(),
-              severity: rule_config.severity(rule.severity())?,
-              ..diagnostic
-            })
+          .map(|diagnostic| Diagnostic {
+            id: rule.id(),
+            display: rule.title(),
+            severity,
+            ..diagnostic
           })
           .collect()
       })
@@ -87,9 +85,7 @@ impl Analyzer<'_> {
     diagnostics.sort_by(|a, b| {
       a.range
         .start
-        .line
-        .cmp(&b.range.start.line)
-        .then_with(|| a.range.start.character.cmp(&b.range.start.character))
+        .cmp(&b.range.start)
         .then_with(|| a.message.cmp(&b.message))
     });
 
