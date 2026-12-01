@@ -325,6 +325,26 @@ impl Workspace {
     })
   }
 
+  #[allow(deprecated)]
+  fn document_symbol(
+    name: String,
+    detail: Option<String>,
+    kind: lsp::SymbolKind,
+    range: lsp::Range,
+    selection_range: lsp::Range,
+  ) -> lsp::DocumentSymbol {
+    lsp::DocumentSymbol {
+      name,
+      detail,
+      kind,
+      tags: None,
+      deprecated: None,
+      range,
+      selection_range,
+      children: None,
+    }
+  }
+
   #[must_use]
   pub fn document_symbols(
     &self,
@@ -335,45 +355,33 @@ impl Workspace {
     let mut symbols = Vec::new();
 
     for recipe in document.recipes() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: recipe.name.value,
-        detail: None,
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: recipe.range,
-        selection_range: recipe.name.range,
-        children: None,
-      });
+      symbols.push(Self::document_symbol(
+        recipe.name.value,
+        None,
+        lsp::SymbolKind::FUNCTION,
+        recipe.range,
+        recipe.name.range,
+      ));
     }
 
     for alias in document.aliases() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: alias.name.value,
-        detail: Some(format!("alias for {}", alias.value)),
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: alias.range,
-        selection_range: alias.name.range,
-        children: None,
-      });
+      symbols.push(Self::document_symbol(
+        alias.name.value,
+        Some(format!("alias for {}", alias.value)),
+        lsp::SymbolKind::FUNCTION,
+        alias.range,
+        alias.name.range,
+      ));
     }
 
     for variable in document.variables() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: variable.name.value,
-        detail: None,
-        kind: lsp::SymbolKind::VARIABLE,
-        tags: None,
-        deprecated: None,
-        range: variable.range,
-        selection_range: variable.name.range,
-        children: None,
-      });
+      symbols.push(Self::document_symbol(
+        variable.name.value,
+        None,
+        lsp::SymbolKind::VARIABLE,
+        variable.range,
+        variable.name.range,
+      ));
     }
 
     for function in document.functions() {
@@ -384,31 +392,23 @@ impl Workspace {
         .collect::<Vec<_>>()
         .join(", ");
 
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: function.name.value,
-        detail: Some(format!("({parameters})")),
-        kind: lsp::SymbolKind::FUNCTION,
-        tags: None,
-        deprecated: None,
-        range: function.range,
-        selection_range: function.name.range,
-        children: None,
-      });
+      symbols.push(Self::document_symbol(
+        function.name.value,
+        Some(format!("({parameters})")),
+        lsp::SymbolKind::FUNCTION,
+        function.range,
+        function.name.range,
+      ));
     }
 
     for setting in document.settings() {
-      #[allow(deprecated)]
-      symbols.push(lsp::DocumentSymbol {
-        name: setting.name.value,
-        detail: Some(setting.kind.to_string()),
-        kind: lsp::SymbolKind::PROPERTY,
-        tags: None,
-        deprecated: None,
-        range: setting.range,
-        selection_range: setting.range,
-        children: None,
-      });
+      symbols.push(Self::document_symbol(
+        setting.name.value,
+        Some(setting.kind.to_string()),
+        lsp::SymbolKind::PROPERTY,
+        setting.range,
+        setting.range,
+      ));
     }
 
     symbols.sort_by_key(|s| s.range.start);
@@ -427,26 +427,16 @@ impl Workspace {
       document
         .recipes()
         .into_iter()
-        .map(|recipe| {
-          let start_line = recipe.range.start.line;
-
-          let end_line = recipe.range.end.line;
-
-          if end_line > start_line {
-            lsp::FoldingRange {
-              start_line,
-              end_line: end_line.saturating_sub(1),
-              kind: Some(lsp::FoldingRangeKind::Region),
-              ..Default::default()
-            }
-          } else {
-            lsp::FoldingRange {
-              start_line,
-              end_line: start_line,
-              kind: Some(lsp::FoldingRangeKind::Region),
-              ..Default::default()
-            }
-          }
+        .map(|recipe| lsp::FoldingRange {
+          start_line: recipe.range.start.line,
+          end_line: recipe
+            .range
+            .end
+            .line
+            .saturating_sub(1)
+            .max(recipe.range.start.line),
+          kind: Some(lsp::FoldingRangeKind::Region),
+          ..Default::default()
         })
         .collect(),
     )
