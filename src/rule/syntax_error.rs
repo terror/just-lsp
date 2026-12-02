@@ -373,10 +373,7 @@ mod tests {
         echo \"foo\"
       "
     })
-    .error(
-      "Syntax error near `foo echo \"foo\"`",
-      lsp::Range::at(0, 0, 2, 0),
-    )
+    .error("Missing `:` in recipe header", lsp::Range::at(0, 3, 0, 3))
     .run();
   }
 
@@ -424,6 +421,29 @@ mod tests {
       "Missing newline in import",
       lsp::Range::at(0, 13, 0, 13),
     );
+  }
+
+  #[test]
+  fn parser_errors_invalid_newline_outside_delimiters() {
+    AnalyzerTest::new(indoc! {
+      "
+      foo
+      bar:
+      "
+    })
+    .error("Syntax error near `foo`", lsp::Range::at(0, 0, 0, 3))
+    .run();
+  }
+
+  #[test]
+  fn newlines_inside_delimiters() {
+    AnalyzerTest::new(indoc! {
+      "
+      export foo := ('bar' +
+        'baz')
+      "
+    })
+    .run();
   }
 
   #[test]

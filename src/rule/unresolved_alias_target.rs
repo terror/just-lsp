@@ -13,6 +13,7 @@ impl UnresolvedAliasTargetRule {
   fn run(context: &RuleContext<'_>) -> Vec<Diagnostic> {
     context
       .aliases(Scope::Local)
+      .filter(|alias| !alias.value.name().value.is_empty())
       .filter(|alias| !context.declares_module(&alias.value))
       .filter_map(|alias| {
         let path = &alias.value;
@@ -80,10 +81,7 @@ mod tests {
       alias foo :=
       "
     })
-    .error(
-      "Syntax error near `alias foo :=`",
-      lsp::Range::at(0, 0, 0, 12),
-    )
+    .error("Missing identifier in alias", lsp::Range::at(0, 12, 0, 12))
     .run();
   }
 }

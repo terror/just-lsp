@@ -750,16 +750,15 @@ fn analyze_reports_syntax_errors_and_fails() -> Result {
     .argument("justfile")
     .expected_status(1)
     .expected_stdout(indoc! {
-      r#"
+      r"
       error[syntax-error]: syntax errors
-         ╭─[ justfile:1:1 ]
+         ╭─[ justfile:1:4 ]
          │
-       1 │ ╭─▶ foo
-       2 │ ├─▶   echo "foo"
-         │ │
-         │ ╰────────────────── Syntax error near `foo echo "foo"`
+       1 │ foo
+         │    │
+         │    ╰─ Missing `:` in recipe header
       ───╯
-      "#
+      "
     })
     .run()
 }

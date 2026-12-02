@@ -42,10 +42,20 @@ enum TokenType {
   TEXT,
   ERROR_RECOVERY,
   UNPAIRED_CARRIAGE_RETURN,
+  DELIMITED_NEWLINE,
+  OPEN_PAREN,
+  CLOSE_PAREN,
+  OPEN_BRACKET,
+  CLOSE_BRACKET,
+  OPEN_BRACE,
+  CLOSE_BRACE,
+  OPEN_INTERPOLATION,
+  CLOSE_INTERPOLATION,
 };
 
 typedef struct Scanner {
   uint32_t prev_indent;
+  uint32_t depth;
   bool has_seen_eof;
 } Scanner;
 
@@ -87,6 +97,7 @@ void tree_sitter_just_external_scanner_deserialize(void *payload,
   Scanner *ptr = (Scanner *)payload;
   if (length == 0) {
     ptr->prev_indent = 0;
+    ptr->depth = 0;
     ptr->has_seen_eof = false;
     return;
   }
@@ -99,6 +110,107 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 // Continue and discard the preceding character
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
+static bool open_delimiter(TSLexer *lexer, Scanner *state,
+                           enum TokenType symbol) {
+  advance(lexer);
+  lexer->mark_end(lexer);
+  lexer->result_symbol = symbol;
+  state->depth++;
+  return true;
+}
+
+static bool close_delimiter(TSLexer *lexer, Scanner *state,
+                            enum TokenType symbol) {
+  advance(lexer);
+  lexer->mark_end(lexer);
+  lexer->result_symbol = symbol;
+  if (state->depth > 0) {
+    state->depth--;
+  }
+  return true;
+}
+
+static bool scan_delimiter(TSLexer *lexer, Scanner *state,
+                           const bool *valid_symbols) {
+  switch (lexer->lookahead) {
+  case '\n':
+  case '\r':
+    if (state->depth == 0 || valid_symbols[NEWLINE] ||
+        !valid_symbols[DELIMITED_NEWLINE]) {
+      return false;
+    }
+
+    if (lexer->lookahead == '\r') {
+      advance(lexer);
+
+      if (lexer->lookahead != '\n') {
+        return false;
+      }
+    }
+
+    advance(lexer);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = DELIMITED_NEWLINE;
+    return true;
+  case '(':
+    return valid_symbols[OPEN_PAREN] &&
+           open_delimiter(lexer, state, OPEN_PAREN);
+  case ')':
+    return valid_symbols[CLOSE_PAREN] &&
+           close_delimiter(lexer, state, CLOSE_PAREN);
+  case '[':
+    return valid_symbols[OPEN_BRACKET] &&
+           open_delimiter(lexer, state, OPEN_BRACKET);
+  case ']':
+    return valid_symbols[CLOSE_BRACKET] &&
+           close_delimiter(lexer, state, CLOSE_BRACKET);
+  case '{':
+    if (valid_symbols[OPEN_INTERPOLATION]) {
+      advance(lexer);
+
+      if (lexer->lookahead != '{') {
+        return false;
+      }
+
+      advance(lexer);
+      lexer->mark_end(lexer);
+
+      uint32_t braces = 2;
+
+      while (lexer->lookahead == '{' && braces < 4) {
+        advance(lexer);
+        braces++;
+      }
+
+      if (braces == 4) {
+        return false;
+      }
+
+      lexer->result_symbol = OPEN_INTERPOLATION;
+      state->depth++;
+      return true;
+    }
+
+    return valid_symbols[OPEN_BRACE] &&
+           open_delimiter(lexer, state, OPEN_BRACE);
+  case '}':
+    if (valid_symbols[CLOSE_INTERPOLATION]) {
+      advance(lexer);
+
+      if (lexer->lookahead != '}') {
+        return false;
+      }
+
+      return close_delimiter(lexer, state, CLOSE_INTERPOLATION);
+    }
+
+    return valid_symbols[CLOSE_BRACE] &&
+           close_delimiter(lexer, state, CLOSE_BRACE);
+  default:
+    return false;
+  }
+}
+
 // An EOF works as a dedent
 static bool handle_eof(TSLexer *lexer, Scanner *state,
                        const bool *valid_symbols) {
@@ -107,6 +219,7 @@ static bool handle_eof(TSLexer *lexer, Scanner *state,
 
   if (valid_symbols[DEDENT]) {
     lexer->result_symbol = DEDENT;
+    state->depth = 0;
     return true;
   }
 
@@ -118,6 +231,7 @@ static bool handle_eof(TSLexer *lexer, Scanner *state,
     }
 
     lexer->result_symbol = NEWLINE;
+    state->depth = 0;
     state->has_seen_eof = true;
     return true;
   }
@@ -137,6 +251,16 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
 
   if (lexer->eof(lexer)) {
     return handle_eof(lexer, scanner, valid_symbols);
+  }
+
+  if (!valid_symbols[ERROR_RECOVERY] && !valid_symbols[TEXT]) {
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+      skip(lexer);
+    }
+
+    if (scan_delimiter(lexer, scanner, valid_symbols)) {
+      return true;
+    }
   }
 
   if (valid_symbols[NEWLINE] && !text_valid) {
@@ -179,6 +303,7 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
     if (lexer->lookahead == '\n') {
       skip(lexer);
       lexer->result_symbol = NEWLINE;
+      scanner->depth = 0;
       return true;
     }
   } else if (valid_symbols[NEWLINE]) {
@@ -201,6 +326,7 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (eol_found && !escape) {
       lexer->result_symbol = NEWLINE;
+      scanner->depth = 0;
       return true;
     }
   }
@@ -227,11 +353,13 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (valid_symbols[INDENT] && scanner->prev_indent == 0 && indent > 0) {
       lexer->result_symbol = INDENT;
+      scanner->depth = 0;
       scanner->prev_indent = indent;
       return true;
     }
     if (valid_symbols[DEDENT] && scanner->prev_indent > 0 && indent == 0) {
       lexer->result_symbol = DEDENT;
+      scanner->depth = 0;
       scanner->prev_indent = indent;
       return true;
     }
@@ -297,9 +425,16 @@ bool tree_sitter_just_external_scanner_scan(void *payload, TSLexer *lexer,
           advance(lexer);
           braces++;
 
-          if (braces % 4 == 0) {
+          if (braces % 4 == 0 || (braces == 2 && !advanced_once)) {
             lexer->mark_end(lexer);
           }
+        }
+
+        if (!advanced_once && (braces == 2 || braces == 3) &&
+            valid_symbols[OPEN_INTERPOLATION]) {
+          lexer->result_symbol = OPEN_INTERPOLATION;
+          scanner->depth++;
+          return true;
         }
 
         if (braces % 4 >= 2) {

@@ -24,6 +24,10 @@ function comma_sep1(rule) {
   return seq(rule, repeat(seq(",", rule)));
 }
 
+function attributes($) {
+  return repeat(seq($.attribute, repeat($._newline)));
+}
+
 function arrangements(items, length) {
   if (length === 0) {
     return [""];
@@ -47,11 +51,20 @@ module.exports = grammar({
     $.text,
     $.error_recovery,
     $._unpaired_carriage_return,
+    $._delimited_newline,
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "{{",
+    "}}",
   ],
 
   // Allow comments, backslash-escaped newlines (with optional trailing whitespace),
   // and whitespace anywhere
-  extras: ($) => [$.comment, /\\\r?\n/, /[ \t\n]/, /\r\n/],
+  extras: ($) => [$.comment, /\\\r?\n/, /[ \t]/, $._delimited_newline],
 
   inline: ($) => [
     $._string,
@@ -80,7 +93,10 @@ module.exports = grammar({
   rules: {
     // justfile      : item* EOF
     source_file: ($) =>
-      seq(optional(seq($.shebang, $._newline)), repeat($._item)),
+      seq(
+        optional(seq($.shebang, $._newline)),
+        repeat(choice($._item, $._newline)),
+      ),
 
     // item          : recipe
     //               | alias
@@ -107,7 +123,7 @@ module.exports = grammar({
     // function      : NAME '(' parameters? ')' ':=' expression
     function_definition: ($) =>
       seq(
-        repeat($.attribute),
+        attributes($),
         field("name", $._name),
         "(",
         optional(field("parameters", $.function_parameters)),
@@ -127,7 +143,7 @@ module.exports = grammar({
     //               | 'alias' NAME ':=' module_path
     alias: ($) =>
       seq(
-        repeat($.attribute),
+        attributes($),
         "alias",
         field("left", $.identifier),
         ":=",
@@ -150,7 +166,7 @@ module.exports = grammar({
       ),
 
     // assignment    : attribute* NAME ':=' expression _eol
-    assignment: ($) => seq(repeat($.attribute), $._assignment),
+    assignment: ($) => seq(attributes($), $._assignment),
 
     _assignment: ($) =>
       seq(
@@ -162,18 +178,18 @@ module.exports = grammar({
 
     // eager         : attribute* 'eager' assignment
     eager: ($) =>
-      seq(repeat($.attribute), "eager", alias($._assignment, $.assignment)),
+      seq(attributes($), "eager", alias($._assignment, $.assignment)),
 
     // export        : attribute* 'export' assignment
     export: ($) =>
-      seq(repeat($.attribute), "export", alias($._assignment, $.assignment)),
+      seq(attributes($), "export", alias($._assignment, $.assignment)),
 
     // unexport      : 'unexport' NAME _eol
     unexport: ($) =>
       prec.dynamic(
         1,
         seq(
-          repeat($.attribute),
+          attributes($),
           "unexport",
           field("name", $._name),
           $._newline,
@@ -181,14 +197,14 @@ module.exports = grammar({
       ),
 
     // import        : 'import' '?'? string?
-    import: ($) => seq(repeat($.attribute), "import", optional("?"), $.string),
+    import: ($) => seq(attributes($), "import", optional("?"), $.string),
 
     // module        : attribute* 'mod' '?'? string?
     module: ($) =>
       prec.dynamic(
         1,
         seq(
-          repeat($.attribute),
+          attributes($),
           "mod",
           optional("?"),
           field("name", $.identifier),
@@ -201,7 +217,7 @@ module.exports = grammar({
       prec.dynamic(
         1,
         seq(
-          repeat($.attribute),
+          attributes($),
           "set",
           field("left", $.identifier),
           field(
@@ -396,7 +412,7 @@ module.exports = grammar({
     // recipe        : attribute? '@'? NAME parameter* variadic_parameters? ':' dependency* body?
     recipe: ($) =>
       seq(
-        repeat($.attribute),
+        attributes($),
         $.recipe_header,
         $._newline,
         optional($.recipe_body),
@@ -475,7 +491,10 @@ module.exports = grammar({
 
     // Any shebang. Needs a named field to apply injection queries correctly.
     shebang: ($) =>
-      seq(/#![ \t]*/, choice($._shebang_with_lang, $._opaque_shebang)),
+      seq(
+        /#![ \t]*/,
+        optional(choice($._shebang_with_lang, $._opaque_shebang)),
+      ),
 
     // Shebang with a nested `language` token that we can extract
     _shebang_with_lang: ($) =>
@@ -563,14 +582,14 @@ module.exports = grammar({
         "'''",
       ),
 
-    _raw_string_indented: (_) => seq("'''", repeat(/./), "'''"),
+    _raw_string_indented: (_) => seq("'''", repeat(/.|\r?\n/), "'''"),
     _string: ($) => seq('"', repeat(choice($.escape_sequence, /[^\\"]+/)), '"'),
     _shell_expanded_string: ($) =>
       seq('x"', repeat(choice($.escape_sequence, /[^\\"]+/)), '"'),
     _shell_expanded_string_indented: ($) =>
       seq('x"""', repeat(choice($.escape_sequence, /[^\\"]+/, '"')), '"""'),
     _shell_expanded_raw_string_indented: (_) =>
-      seq("x'''", repeat(/./), "'''"),
+      seq("x'''", repeat(/.|\r?\n/), "'''"),
     // We need try two separate munches so neither escape sequences nor
     // potential closing quotes get eaten.
     _string_indented: ($) =>
@@ -581,7 +600,7 @@ module.exports = grammar({
     _backticked: ($) => seq("`", optional($.command_body), "`"),
     _indented_backticked: ($) => seq("```", optional($.command_body), "```"),
 
-    command_body: (_) => repeat1(/./),
+    command_body: (_) => repeat1(/.|\r?\n/),
 
     // interpolation : '{{' expression '}}'
     interpolation: ($) => seq("{{", $.expression, "}}"),
