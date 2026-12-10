@@ -351,6 +351,7 @@ mod tests {
   }
 
   #[test]
+  #[cfg(debug_assertions)]
   #[should_panic(expected = "unknown node kind `foo`")]
   fn find_unknown_kind() {
     Test::new("foo:\n").find("recipe > foo", None);
