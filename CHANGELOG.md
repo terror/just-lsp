@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.13.1](https://github.com/terror/just-lsp/releases/tag/0.13.1) - 2026-12-11
+
+### Fixed
+
+- Only run `find_unknown_kind` test with debug assertions ([#996](https://github.com/terror/just-lsp/pull/996) by [terror](https://github.com/terror))
+
+### Misc
+
+- Bump cc from 1.12.0 to 1.13.0 ([#994](https://github.com/terror/just-lsp/pull/994) by [app/dependabot](https://github.com/app/dependabot))
+- Simplify folding range construction ([#992](https://github.com/terror/just-lsp/pull/992) by [terror](https://github.com/terror))
+- Parse declarations with `from_node` constructors ([#991](https://github.com/terror/just-lsp/pull/991) by [terror](https://github.com/terror))
+- Derive rule enablement from configured severity ([#990](https://github.com/terror/just-lsp/pull/990) by [terror](https://github.com/terror))
+- Bump clap from 4.6.9 to 4.6.10 ([#989](https://github.com/terror/just-lsp/pull/989) by [app/dependabot](https://github.com/app/dependabot))
+- Bump anyhow from 1.0.104 to 1.0.105 ([#988](https://github.com/terror/just-lsp/pull/988) by [app/dependabot](https://github.com/app/dependabot))
+- Bump toml from 1.2.2+spec-1.1.0 to 1.2.3+spec-1.1.0 ([#987](https://github.com/terror/just-lsp/pull/987) by [app/dependabot](https://github.com/app/dependabot))
+- Bump cc from 1.11.3 to 1.12.0 ([#986](https://github.com/terror/just-lsp/pull/986) by [app/dependabot](https://github.com/app/dependabot))
+- Update fuzz lockfile to 0.13.0 ([#985](https://github.com/terror/just-lsp/pull/985) by [terror](https://github.com/terror))
+
 ## [0.13.0](https://github.com/terror/just-lsp/releases/tag/0.13.0) - 2026-11-30
 
 ### Added
