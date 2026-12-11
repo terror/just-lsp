@@ -17,6 +17,21 @@ impl Attribute {
     self.positional_arguments().next()?.string_value()
   }
 
+  pub(crate) fn arg_parameter_reference(&self) -> Option<TextNode> {
+    let value = self.arg_parameter()?;
+    let argument = &self.positional_arguments().next()?.text;
+    let source = &argument.value;
+    let literal = source.strip_prefix('x').unwrap_or(source);
+    let delimiter = StringKind::from_token_start(literal)?.delimiter();
+    let width = u32::try_from(delimiter.len()).ok()?;
+
+    let mut range = argument.range;
+    range.start.character += width + u32::from(source.starts_with('x'));
+    range.end.character -= width;
+
+    Some(TextNode { range, value })
+  }
+
   pub(crate) fn condition(&self) -> Option<bool> {
     match self.name.value.as_str() {
       "android" | "dragonfly" | "freebsd" | "linux" | "macos" | "netbsd"
