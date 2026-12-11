@@ -27,6 +27,8 @@ impl InvalidArgAttributeRule {
         continue;
       };
 
+      let parameter = parameter.value;
+
       let long = keyword(attribute, "long");
       let short = keyword(attribute, "short");
 

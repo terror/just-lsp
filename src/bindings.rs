@@ -242,20 +242,19 @@ impl Bindings {
 
     let attributes = document.get_attributes(&recipe_node);
 
-    for identifier in attributes
-      .iter()
-      .filter_map(Attribute::arg_parameter_reference)
-    {
-      if let Some((_, binding)) =
+    for identifier in attributes.iter().filter_map(Attribute::arg_parameter) {
+      let Some((_, binding)) =
         locals.iter().find(|(name, _)| *name == identifier.value)
-      {
-        self.identifiers.push(BoundIdentifier {
-          binding: binding.clone(),
-          declaration: false,
-          expression: false,
-          identifier,
-        });
-      }
+      else {
+        continue;
+      };
+
+      self.identifiers.push(BoundIdentifier {
+        binding: binding.clone(),
+        declaration: false,
+        expression: false,
+        identifier,
+      });
     }
 
     let comments = Self::comment_lines(view, document, &recipe_node);
@@ -280,7 +279,9 @@ impl Bindings {
           let end = attribute
             .arg_parameter()
             .and_then(|parameter| {
-              locals.iter().position(|(local, _)| *local == parameter)
+              locals
+                .iter()
+                .position(|(local, _)| *local == parameter.value)
             })
             .unwrap_or_default();
 

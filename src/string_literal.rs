@@ -7,6 +7,20 @@ pub(crate) struct StringLiteral {
 }
 
 impl StringLiteral {
+  pub(crate) fn contents(text: &TextNode) -> Option<TextNode> {
+    let (literal, kind) = Self::parse_with_kind(&text.value).ok()??;
+    let width = u32::try_from(kind.delimiter().len()).ok()?;
+
+    let mut range = text.range;
+    range.start.character += width + u32::from(literal.shell_expanded);
+    range.end.character -= width;
+
+    Some(TextNode {
+      range,
+      value: literal.expand().ok()?,
+    })
+  }
+
   fn cook_string(text: &str) -> Option<String> {
     #[derive(PartialEq, Eq)]
     enum State {
@@ -100,6 +114,10 @@ impl StringLiteral {
   }
 
   pub(crate) fn parse(source: &str) -> Result<Option<Self>> {
+    Ok(Self::parse_with_kind(source)?.map(|(literal, _)| literal))
+  }
+
+  fn parse_with_kind(source: &str) -> Result<Option<(Self, StringKind)>> {
     let (shell_expanded, source) = source
       .strip_prefix('x')
       .map_or((false, source), |source| (true, source));
@@ -129,10 +147,13 @@ impl StringLiteral {
       uncooked
     };
 
-    Ok(Some(Self {
-      cooked,
-      shell_expanded,
-    }))
+    Ok(Some((
+      Self {
+        cooked,
+        shell_expanded,
+      },
+      kind,
+    )))
   }
 
   pub(crate) fn resolve_path(
@@ -209,6 +230,22 @@ impl StringLiteral {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn contents() {
+    let text = TextNode {
+      value: r#"x"""\u{66}oo""""#.into(),
+      range: lsp::Range::at(0, 0, 0, 15),
+    };
+
+    assert_eq!(
+      StringLiteral::contents(&text),
+      Some(TextNode {
+        value: "foo".into(),
+        range: lsp::Range::at(0, 4, 0, 12),
+      }),
+    );
+  }
 
   #[test]
   fn cook_string() {

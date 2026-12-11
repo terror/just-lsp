@@ -1261,24 +1261,13 @@ mod tests {
 
     assert_eq!(
       references,
-      vec![
-        lsp::Location {
-          uri: document.uri.clone(),
-          range: lsp::Range::at(5, 6, 5, 9),
-        },
-        lsp::Location {
-          uri: document.uri.clone(),
-          range: lsp::Range::at(6, 4, 6, 7),
-        },
-        lsp::Location {
-          uri: document.uri.clone(),
-          range: lsp::Range::at(7, 10, 7, 13),
-        },
-        lsp::Location {
-          uri: document.uri.clone(),
-          range: lsp::Range::at(8, 10, 8, 13),
-        },
+      [
+        lsp::Range::at(5, 6, 5, 9),
+        lsp::Range::at(6, 4, 6, 7),
+        lsp::Range::at(7, 10, 7, 13),
+        lsp::Range::at(8, 10, 8, 13),
       ]
+      .map(|range| lsp::Location::new(document.uri.clone(), range)),
     );
   }
 
