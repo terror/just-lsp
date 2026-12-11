@@ -8,17 +8,18 @@ pub(crate) struct StringLiteral {
 
 impl StringLiteral {
   pub(crate) fn contents(text: &TextNode) -> Option<TextNode> {
-    let (literal, kind) = Self::parse_with_kind(&text.value).ok()??;
-    let width = u32::try_from(kind.delimiter().len()).ok()?;
+    let value = Self::parse(&text.value).ok()??.expand().ok()?;
+
+    let source = text.value.strip_prefix('x').unwrap_or(&text.value);
+
+    let delimiter = StringKind::from_token_start(source)?.delimiter().len();
 
     let mut range = text.range;
-    range.start.character += width + u32::from(literal.shell_expanded);
-    range.end.character -= width;
+    range.start.character +=
+      u32::try_from(text.value.len() - source.len() + delimiter).ok()?;
+    range.end.character -= u32::try_from(delimiter).ok()?;
 
-    Some(TextNode {
-      range,
-      value: literal.expand().ok()?,
-    })
+    Some(TextNode { range, value })
   }
 
   fn cook_string(text: &str) -> Option<String> {
@@ -114,10 +115,6 @@ impl StringLiteral {
   }
 
   pub(crate) fn parse(source: &str) -> Result<Option<Self>> {
-    Ok(Self::parse_with_kind(source)?.map(|(literal, _)| literal))
-  }
-
-  fn parse_with_kind(source: &str) -> Result<Option<(Self, StringKind)>> {
     let (shell_expanded, source) = source
       .strip_prefix('x')
       .map_or((false, source), |source| (true, source));
@@ -147,13 +144,10 @@ impl StringLiteral {
       uncooked
     };
 
-    Ok(Some((
-      Self {
-        cooked,
-        shell_expanded,
-      },
-      kind,
-    )))
+    Ok(Some(Self {
+      cooked,
+      shell_expanded,
+    }))
   }
 
   pub(crate) fn resolve_path(
