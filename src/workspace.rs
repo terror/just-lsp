@@ -761,27 +761,31 @@ impl Workspace {
       resolver.resolve_symbol(node)?.definition()
     };
 
-    let mut imports = BTreeSet::new();
+    let mut imports = Vec::new();
     let mut targets = Vec::new();
 
     for view in self.views_for(document, &projects) {
       let resolver = Resolver::new(view);
 
-      let Some(location) = definition(&resolver, &identifier)
-        .filter(|location| location.uri != *uri)
-      else {
-        targets.push((resolver, identifier));
+      match definition(&resolver, &identifier) {
+        Some(location) if location.uri != *uri => {
+          if !identifier.is_declaration() && !imports.contains(&location) {
+            imports.push(location);
+          }
+        }
+        _ => targets.push((resolver, identifier)),
+      }
+    }
+
+    for location in imports {
+      let Some(document) = self.document(&location.uri) else {
         continue;
       };
 
-      if identifier.is_declaration()
-        || !imports.insert((location.uri.clone(), location.range.start))
-      {
+      let Some(declaration) = document.node_at_position(location.range.start)
+      else {
         continue;
-      }
-
-      let document = self.document(&location.uri)?;
-      let declaration = document.node_at_position(location.range.start)?;
+      };
 
       for view in self.views_for(document, &projects) {
         let resolver = Resolver::new(view);
