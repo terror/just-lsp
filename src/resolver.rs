@@ -239,6 +239,15 @@ impl<'a> Resolver<'a> {
     identifier: &Node,
     include_declaration: bool,
   ) -> Vec<lsp::Location> {
+    self.resolve_identifier_references_in(identifier, include_declaration, &[])
+  }
+
+  pub(crate) fn resolve_identifier_references_in(
+    &self,
+    identifier: &Node,
+    include_declaration: bool,
+    projects: &[&'a Project],
+  ) -> Vec<lsp::Location> {
     let document = self.view.document();
 
     let Some(target) = self
@@ -258,7 +267,13 @@ impl<'a> Resolver<'a> {
 
     let mut locations = Vec::<lsp::Location>::new();
 
-    for view in self.view.module_views() {
+    let importers = projects.iter().copied().filter(|project| {
+      definition.as_ref().is_some_and(|location| {
+        location.uri != document.uri && project.loads(&location.uri)
+      })
+    });
+
+    for view in self.view.module_views(importers) {
       let resolver = Self { view };
 
       for candidate in resolver.view.documents() {

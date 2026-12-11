@@ -4960,13 +4960,14 @@ mod tests {
     );
 
     test
+      .file("foo.just", "foo:\n")
       .initialize()
       .open("bar/justfile", "import '../foo.just'\nbar: foo\n")
       .open("baz/justfile", "import '../foo.just'\nbaz: foo\n")
       .open("foo.just", "foo:\n")
       .request::<request::References>(
         lsp::ReferenceParams {
-          text_document_position: position.clone(),
+          text_document_position: position,
           context: lsp::ReferenceContext {
             include_declaration: true,
           },
@@ -4988,9 +4989,13 @@ mod tests {
           },
         ])),
       )
+      .close("foo.just")
       .request::<request::Rename>(
         lsp::RenameParams {
-          text_document_position: position,
+          text_document_position: lsp::TextDocumentPositionParams::new(
+            lsp::TextDocumentIdentifier::new(bar.clone()),
+            lsp::Position::new(1, 5),
+          ),
           new_name: "qux".into(),
           work_done_progress_params: lsp::WorkDoneProgressParams::default(),
         },

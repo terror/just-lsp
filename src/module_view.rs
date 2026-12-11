@@ -137,26 +137,37 @@ impl<'a> ModuleView<'a> {
     ModuleLookup::Found(view)
   }
 
-  pub(crate) fn module_views(&self) -> Vec<Self> {
+  pub(crate) fn module_views(
+    &self,
+    importers: impl Iterator<Item = &'a Project>,
+  ) -> Vec<Self> {
     let Some(context) = self.context else {
       return vec![self.clone()];
     };
 
-    once(self.clone())
-      .chain(
-        context
-          .project
-          .modules
-          .iter()
-          .filter(|(_, module)| !ptr::eq(*module, context.module))
-          .filter_map(|(root, module)| {
-            Some(Self::new(
-              context.documents.get(root)?,
-              ModuleContext { module, ..context },
-            ))
-          }),
-      )
-      .collect()
+    let projects = once(context.project)
+      .chain(importers.filter(|project| !ptr::eq(*project, context.project)));
+
+    let mut views = vec![self.clone()];
+
+    for project in projects {
+      for (root, module) in &project.modules {
+        if !ptr::eq(module, context.module)
+          && let Some(document) = context.documents.get(root)
+        {
+          views.push(Self::new(
+            document,
+            ModuleContext {
+              module,
+              project,
+              ..context
+            },
+          ));
+        }
+      }
+    }
+
+    views
   }
 
   pub(crate) fn modules(&self) -> &[Located<ModuleDeclaration>] {

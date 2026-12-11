@@ -755,8 +755,14 @@ impl Workspace {
   ) -> Option<Vec<lsp::Location>> {
     let identifier = self.identifier(uri, position)?;
 
+    let projects = self.root_projects();
+
     Self::union(self.resolvers(uri).map(|resolver| {
-      resolver.resolve_identifier_references(&identifier, include_declaration)
+      resolver.resolve_identifier_references_in(
+        &identifier,
+        include_declaration,
+        &projects,
+      )
     }))
   }
 
