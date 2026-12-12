@@ -9,12 +9,12 @@ pub struct Attribute {
 }
 
 impl Attribute {
-  pub(crate) fn arg_parameter(&self) -> Option<String> {
+  pub(crate) fn arg_parameter(&self) -> Option<TextNode> {
     if self.name.value != "arg" {
       return None;
     }
 
-    self.positional_arguments().next()?.string_value()
+    self.positional_arguments().next()?.string_contents()
   }
 
   pub(crate) fn condition(&self) -> Option<bool> {
