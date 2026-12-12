@@ -753,10 +753,51 @@ impl Workspace {
     position: lsp::Position,
     include_declaration: bool,
   ) -> Option<Vec<lsp::Location>> {
+    let document = self.open_document(uri)?;
     let identifier = self.identifier(uri, position)?;
+    let projects = self.root_projects();
 
-    Self::union(self.resolvers(uri).map(|resolver| {
-      resolver.resolve_identifier_references(&identifier, include_declaration)
+    let definition = |resolver: &Resolver, node: &Node| {
+      resolver.resolve_symbol(node)?.definition()
+    };
+
+    let mut imports = Vec::new();
+    let mut targets = Vec::new();
+
+    for view in self.views_for(document, &projects) {
+      let resolver = Resolver::new(view);
+
+      match definition(&resolver, &identifier) {
+        Some(location) if location.uri != *uri => {
+          if !identifier.is_declaration() && !imports.contains(&location) {
+            imports.push(location);
+          }
+        }
+        _ => targets.push((resolver, identifier)),
+      }
+    }
+
+    for location in imports {
+      let Some(document) = self.document(&location.uri) else {
+        continue;
+      };
+
+      let Some(declaration) = document.node_at_position(location.range.start)
+      else {
+        continue;
+      };
+
+      for view in self.views_for(document, &projects) {
+        let resolver = Resolver::new(view);
+
+        if definition(&resolver, &declaration).as_ref() == Some(&location) {
+          targets.push((resolver, declaration));
+        }
+      }
+    }
+
+    Self::union(targets.into_iter().map(|(resolver, target)| {
+      resolver.resolve_identifier_references(&target, include_declaration)
     }))
   }
 
@@ -990,7 +1031,15 @@ impl Workspace {
       return Vec::new();
     };
 
-    let contexts = Self::contexts(&self.root_projects(), uri);
+    self.views_for(document, &self.root_projects())
+  }
+
+  fn views_for<'a>(
+    &'a self,
+    document: &'a Document,
+    projects: &[&'a Project],
+  ) -> Vec<ModuleView<'a>> {
+    let contexts = Self::contexts(projects, &document.uri);
 
     if contexts.is_empty() {
       return vec![ModuleView::from(document)];
