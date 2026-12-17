@@ -4946,81 +4946,72 @@ mod tests {
 
   #[tokio::test]
   async fn shared_import_references_span_projects() -> Result {
-    let test = Test::new();
+    let source = "[private]\nfoo:\n";
+    let test = Test::new().file("foo.just", source);
 
     let foo = test.uri("foo.just");
-
     let bar = test.uri("bar/justfile");
-
     let baz = test.uri("baz/justfile");
 
-    let position = lsp::TextDocumentPositionParams::new(
+    let declaration = lsp::TextDocumentPositionParams::new(
       lsp::TextDocumentIdentifier::new(foo.clone()),
-      lsp::Position::new(0, 0),
+      lsp::Position::new(1, 0),
     );
+
+    let caller = lsp::TextDocumentPositionParams::new(
+      lsp::TextDocumentIdentifier::new(bar.clone()),
+      lsp::Position::new(1, 5),
+    );
+
+    let references = vec![
+      lsp::Location::new(bar, lsp::Range::at(1, 5, 1, 8)),
+      lsp::Location::new(foo, lsp::Range::at(1, 0, 1, 3)),
+      lsp::Location::new(baz, lsp::Range::at(1, 5, 1, 8)),
+    ];
+
+    let rename = |text_document_position| lsp::RenameParams {
+      text_document_position,
+      new_name: "qux".into(),
+      work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+    };
+
+    let changes = references.iter().map(|location| {
+      let edit = lsp::TextEdit {
+        range: location.range,
+        new_text: "qux".into(),
+      };
+
+      (location.uri.clone(), vec![edit])
+    });
+
+    let edit = lsp::WorkspaceEdit {
+      changes: Some(changes.collect()),
+      ..Default::default()
+    };
 
     test
       .initialize()
       .open("bar/justfile", "import '../foo.just'\nbar: foo\n")
       .open("baz/justfile", "import '../foo.just'\nbaz: foo\n")
-      .open("foo.just", "foo:\n")
+      .open(
+        "bob/justfile",
+        "set allow-duplicate-recipes\nimport '../foo.just'\nfoo:\nbob: foo\n",
+      )
+      .open("foo.just", source)
       .request::<request::References>(
         lsp::ReferenceParams {
-          text_document_position: position.clone(),
+          text_document_position: declaration.clone(),
           context: lsp::ReferenceContext {
             include_declaration: true,
           },
           work_done_progress_params: lsp::WorkDoneProgressParams::default(),
           partial_result_params: lsp::PartialResultParams::default(),
         },
-        Ok(Some(vec![
-          lsp::Location {
-            uri: bar.clone(),
-            range: lsp::Range::at(1, 5, 1, 8),
-          },
-          lsp::Location {
-            uri: foo.clone(),
-            range: lsp::Range::at(0, 0, 0, 3),
-          },
-          lsp::Location {
-            uri: baz.clone(),
-            range: lsp::Range::at(1, 5, 1, 8),
-          },
-        ])),
+        Ok(Some(references)),
       )
-      .request::<request::Rename>(
-        lsp::RenameParams {
-          text_document_position: position,
-          new_name: "qux".into(),
-          work_done_progress_params: lsp::WorkDoneProgressParams::default(),
-        },
-        Ok(Some(lsp::WorkspaceEdit {
-          changes: Some(HashMap::from([
-            (
-              bar,
-              vec![lsp::TextEdit {
-                range: lsp::Range::at(1, 5, 1, 8),
-                new_text: "qux".into(),
-              }],
-            ),
-            (
-              baz,
-              vec![lsp::TextEdit {
-                range: lsp::Range::at(1, 5, 1, 8),
-                new_text: "qux".into(),
-              }],
-            ),
-            (
-              foo,
-              vec![lsp::TextEdit {
-                range: lsp::Range::at(0, 0, 0, 3),
-                new_text: "qux".into(),
-              }],
-            ),
-          ])),
-          ..Default::default()
-        })),
-      )
+      .request::<request::Rename>(rename(declaration), Ok(Some(edit.clone())))
+      .close("foo.just")
+      .request::<request::Rename>(rename(caller), Ok(Some(edit)))
       .run()
       .await
   }
