@@ -38,54 +38,63 @@ pub const BUILTINS: &[Builtin<'_>] = &[
           name: "flag",
           expression: AttributeExpressionKind::Any,
           value_required: false,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "help",
           expression: AttributeExpressionKind::Const,
           value_required: true,
+          required: false,
           scope: AttributeScope::Globals,
         },
         AttributeKeyword {
           name: "long",
           expression: AttributeExpressionKind::StringLiteral,
           value_required: false,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "max",
           expression: AttributeExpressionKind::StringLiteral,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "min",
           expression: AttributeExpressionKind::StringLiteral,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "multiple",
           expression: AttributeExpressionKind::Any,
           value_required: false,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "pattern",
           expression: AttributeExpressionKind::Const,
           value_required: true,
+          required: false,
           scope: AttributeScope::Globals,
         },
         AttributeKeyword {
           name: "short",
           expression: AttributeExpressionKind::StringLiteral,
           value_required: false,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "value",
           expression: AttributeExpressionKind::Any,
           value_required: true,
+          required: false,
           scope: AttributeScope::PrecedingParameters,
         },
       ],
@@ -151,24 +160,28 @@ pub const BUILTINS: &[Builtin<'_>] = &[
           name: "environment",
           expression: AttributeExpressionKind::Any,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "extra",
           expression: AttributeExpressionKind::Any,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "inputs",
           expression: AttributeExpressionKind::Any,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
         AttributeKeyword {
           name: "outputs",
           expression: AttributeExpressionKind::Any,
           value_required: true,
+          required: false,
           scope: AttributeScope::Parameters,
         },
       ],
@@ -321,6 +334,37 @@ pub const BUILTINS: &[Builtin<'_>] = &[
       "
     },
     targets: &[AttributeTarget::Module, AttributeTarget::Recipe],
+  },
+  Builtin::Attribute {
+    name: "dotenv",
+    signature: AttributeSignature {
+      positional: AttributeKind::Nullary,
+      expression: AttributeExpressionKind::Any,
+      keywords: &[AttributeKeyword {
+        name: "path",
+        expression: AttributeExpressionKind::Any,
+        value_required: true,
+        required: true,
+        scope: AttributeScope::Parameters,
+      }],
+      scope: AttributeScope::Parameters,
+    },
+    description: indoc! {
+      "
+      Load environment variables for the recipe from the dotenv file at
+      `path`.
+
+      The path may be absolute, or relative to the module's working
+      directory. It is an error if the file does not exist.
+
+      ```just
+      [dotenv(path=\".env.test\")]
+      test:
+        cargo test
+      ```
+      "
+    },
+    targets: &[AttributeTarget::Recipe],
   },
   Builtin::Attribute {
     name: "dragonfly",
