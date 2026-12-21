@@ -11,6 +11,9 @@ use {
   enclosure::Enclosure,
   filesystem::{Filesystem, OsFilesystem},
   function_parameter::FunctionParameter::{Optional, Required, Variadic},
+  glob::Glob,
+  glob_component::GlobComponent,
+  glob_fragment::GlobFragment,
   graph::Graph,
   group::Group,
   group_set::GroupSet,
@@ -99,6 +102,7 @@ pub use {
   function_call::FunctionCall,
   function_parameter::FunctionParameter,
   function_signature::FunctionSignature,
+  glob_error::GlobError,
   import::Import,
   located::Located,
   module_declaration::ModuleDeclaration,
@@ -159,6 +163,10 @@ mod function;
 mod function_call;
 mod function_parameter;
 mod function_signature;
+mod glob;
+mod glob_component;
+mod glob_error;
+mod glob_fragment;
 mod graph;
 mod group;
 mod group_set;
@@ -210,7 +218,7 @@ mod usage;
 mod variable;
 mod workspace;
 
-type Result<T = ()> = std::result::Result<T, Error>;
+type Result<T = (), E = Error> = std::result::Result<T, E>;
 
 // SAFETY: tree_sitter_just returns a static language definition.
 unsafe extern "C" {

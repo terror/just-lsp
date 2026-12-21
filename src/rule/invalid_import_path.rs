@@ -9,6 +9,30 @@ define_rule! {
 }
 
 impl InvalidImportPathRule {
+  fn glob(context: &RuleContext<'_>, import: &Import) -> Option<String> {
+    let filesystem = context.filesystem();
+
+    match import.glob(&context.document().uri, filesystem) {
+      Ok(Some(paths)) if import.is_enabled() => {
+        if let Some(path) = paths.iter().find(|path| !filesystem.is_file(path))
+        {
+          Some(format!("Glob import matched non-file `{}`", path.display()))
+        } else if paths.is_empty() && !import.optional {
+          Some("Glob import matched no files".into())
+        } else {
+          None
+        }
+      }
+      Err(Error::GlobShellExpanded) => {
+        Some(Error::GlobShellExpanded.to_string())
+      }
+      Err(error @ Error::GlobParse(_)) if import.is_enabled() => {
+        Some(error.to_string())
+      }
+      _ => None,
+    }
+  }
+
   fn run(context: &RuleContext<'_>) -> Vec<Diagnostic> {
     let document = context.document();
 
@@ -21,6 +45,11 @@ impl InvalidImportPathRule {
             "Expected keyword `x` but found identifier `f`",
             import.path.range,
           ));
+        }
+
+        if import.glob {
+          return Self::glob(context, &import)
+            .map(|message| Diagnostic::new(message, import.path.range));
         }
 
         let message = match import.resolve(&document.uri) {
@@ -87,6 +116,81 @@ mod tests {
         lsp::Range::at(0, 7, 0, 13),
       )
       .run();
+  }
+
+  #[test]
+  fn import_glob() {
+    #[track_caller]
+    fn case(
+      content: &str,
+      files: &[(&'static str, &str)],
+      errors: &[(&str, lsp::Range)],
+    ) {
+      let test = files.iter().fold(
+        AnalyzerTest::new(&format!("set unstable\n{content}")),
+        |test, (path, content)| test.file(path, content),
+      );
+
+      errors
+        .iter()
+        .fold(test, |test, (message, range)| test.error(message, *range))
+        .run();
+    }
+
+    let disabled = if cfg!(windows) { "unix" } else { "windows" };
+
+    let directory = if cfg!(windows) {
+      "C:\\foo\\bar"
+    } else {
+      "/foo/bar"
+    };
+
+    case(
+      "import glob 'foo/*.just'\n\nbar: a b\n",
+      &[
+        ("foo/a.just", "a:"),
+        ("foo/b.just", "b:"),
+        ("foo/c.txt", ""),
+      ],
+      &[],
+    );
+
+    case("import? glob 'foo/*.just'\n", &[], &[]);
+
+    case(&format!("[{disabled}]\nimport glob 'foo/**'\n"), &[], &[]);
+
+    case(
+      "import glob 'foo/*.just'\n",
+      &[],
+      &[("Glob import matched no files", lsp::Range::at(1, 12, 1, 24))],
+    );
+
+    case(
+      "import? glob 'foo/*'\n",
+      &[("foo/bar/baz.just", "")],
+      &[(
+        &format!("Glob import matched non-file `{directory}`"),
+        lsp::Range::at(1, 13, 1, 20),
+      )],
+    );
+
+    case(
+      "import glob 'foo/**'\n",
+      &[],
+      &[(
+        "Failed to parse glob: `**` is reserved",
+        lsp::Range::at(1, 12, 1, 20),
+      )],
+    );
+
+    case(
+      &format!("[{disabled}]\nimport glob x'foo/*'\n"),
+      &[],
+      &[(
+        "Glob patterns cannot be shell-expanded strings",
+        lsp::Range::at(2, 12, 2, 20),
+      )],
+    );
   }
 
   #[test]

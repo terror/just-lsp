@@ -180,8 +180,15 @@ module.exports = grammar({
         ),
       ),
 
-    // import        : 'import' '?'? string?
-    import: ($) => seq(repeat($.attribute), "import", optional("?"), $.string),
+    // import        : 'import' '?'? 'glob'? string?
+    import: ($) =>
+      seq(
+        repeat($.attribute),
+        "import",
+        optional("?"),
+        optional("glob"),
+        $.string,
+      ),
 
     // module        : attribute* 'mod' '?'? string?
     module: ($) =>

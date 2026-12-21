@@ -7,6 +7,7 @@
   "export"
   "unexport"
   "import"
+  "glob"
 ] @keyword.import
 
 "mod" @module
