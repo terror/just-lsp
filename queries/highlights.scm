@@ -199,6 +199,7 @@
     "continue"
     "default"
     "doc"
+    "dotenv"
     "dragonfly"
     "env"
     "exit-message"

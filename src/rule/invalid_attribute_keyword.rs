@@ -80,6 +80,17 @@ impl InvalidAttributeKeywordRule {
           ));
         }
       }
+
+      for keyword in
+        signature.keywords.iter().filter(|keyword| keyword.required)
+      {
+        if !keywords.iter().any(|name| name.as_str() == keyword.name) {
+          diagnostics.push(Diagnostic::new(
+            format!("`[{attribute_name}]` requires keyword `{}`", keyword.name),
+            attribute.name.range,
+          ));
+        }
+      }
     }
 
     diagnostics
@@ -247,6 +258,50 @@ mod tests {
     case(
       "[arg('foo', long)]\n[arg('bar', long)]\nbaz foo bar:\n  echo {{foo}} {{bar}}\n",
       &[],
+    );
+  }
+
+  #[test]
+  fn dotenv_attribute() {
+    #[track_caller]
+    fn case(attribute: &str, errors: &[(&'static str, lsp::Range)]) {
+      errors
+        .iter()
+        .fold(
+          AnalyzerTest::new(&formatdoc! {
+            "
+            {attribute}
+            foo bar:
+              echo {{{{bar}}}}
+            "
+          }),
+          |test, (message, range)| test.error(message, *range),
+        )
+        .run();
+    }
+
+    case("[dotenv(path=bar)]", &[]);
+
+    case(
+      "[dotenv]",
+      &[(
+        "`[dotenv]` requires keyword `path`",
+        lsp::Range::at(0, 1, 0, 7),
+      )],
+    );
+
+    case(
+      "[dotenv(baz='bar')]",
+      &[
+        (
+          "`[dotenv]` requires keyword `path`",
+          lsp::Range::at(0, 1, 0, 7),
+        ),
+        (
+          "Unknown `[dotenv]` keyword `baz`, expected one of path",
+          lsp::Range::at(0, 8, 0, 17),
+        ),
+      ],
     );
   }
 
