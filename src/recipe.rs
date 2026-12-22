@@ -106,7 +106,9 @@ impl Recipe {
       .attributes
       .iter()
       .filter(|attribute| {
-        attribute.arg_parameter().as_deref() == Some(parameter)
+        attribute
+          .arg_parameter()
+          .is_some_and(|name| name.value == parameter)
       })
       .any(|attribute| {
         attribute.keyword_argument("long").is_some()
@@ -116,7 +118,9 @@ impl Recipe {
 
   pub(crate) fn is_required(&self, parameter: &Parameter) -> bool {
     let attribute = self.attributes.iter().find(|attribute| {
-      attribute.arg_parameter().as_deref() == Some(parameter.name.as_str())
+      attribute
+        .arg_parameter()
+        .is_some_and(|name| name.value == parameter.name)
     });
 
     let keyword =

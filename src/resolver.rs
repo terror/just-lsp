@@ -1241,6 +1241,7 @@ mod tests {
       foo:
         echo {{ foo }}
 
+      [arg('foo', long='foo')]
       bar foo: foo
         echo {{ foo }}
         echo {{ foo }}
@@ -1263,17 +1264,21 @@ mod tests {
       vec![
         lsp::Location {
           uri: document.uri.clone(),
-          range: lsp::Range::at(5, 4, 5, 7),
+          range: lsp::Range::at(5, 6, 5, 9),
         },
         lsp::Location {
           uri: document.uri.clone(),
-          range: lsp::Range::at(6, 10, 6, 13),
+          range: lsp::Range::at(6, 4, 6, 7),
         },
         lsp::Location {
           uri: document.uri.clone(),
           range: lsp::Range::at(7, 10, 7, 13),
         },
-      ]
+        lsp::Location {
+          uri: document.uri.clone(),
+          range: lsp::Range::at(8, 10, 8, 13),
+        },
+      ],
     );
   }
 

@@ -36,15 +36,15 @@ impl AttributeExpression {
     }
   }
 
-  pub(crate) fn string_value(&self) -> Option<String> {
+  pub(crate) fn string_contents(&self) -> Option<TextNode> {
     if self.kind != AttributeExpressionKind::StringLiteral {
       return None;
     }
 
-    StringLiteral::parse(&self.text.value)
-      .ok()
-      .flatten()?
-      .expand()
-      .ok()
+    StringLiteral::contents(&self.text)
+  }
+
+  pub(crate) fn string_value(&self) -> Option<String> {
+    self.string_contents().map(|contents| contents.value)
   }
 }

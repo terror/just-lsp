@@ -7,6 +7,21 @@ pub(crate) struct StringLiteral {
 }
 
 impl StringLiteral {
+  pub(crate) fn contents(text: &TextNode) -> Option<TextNode> {
+    let value = Self::parse(&text.value).ok()??.expand().ok()?;
+
+    let source = text.value.strip_prefix('x').unwrap_or(&text.value);
+
+    let delimiter = StringKind::from_token_start(source)?.delimiter().len();
+
+    let mut range = text.range;
+    range.start.character +=
+      u32::try_from(text.value.len() - source.len() + delimiter).ok()?;
+    range.end.character -= u32::try_from(delimiter).ok()?;
+
+    Some(TextNode { range, value })
+  }
+
   fn cook_string(text: &str) -> Option<String> {
     #[derive(PartialEq, Eq)]
     enum State {
@@ -209,6 +224,22 @@ impl StringLiteral {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn contents() {
+    let text = TextNode {
+      value: r#"x"""\u{66}oo""""#.into(),
+      range: lsp::Range::at(0, 0, 0, 15),
+    };
+
+    assert_eq!(
+      StringLiteral::contents(&text),
+      Some(TextNode {
+        value: "foo".into(),
+        range: lsp::Range::at(0, 4, 0, 12),
+      }),
+    );
+  }
 
   #[test]
   fn cook_string() {

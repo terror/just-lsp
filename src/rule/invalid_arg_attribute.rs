@@ -23,7 +23,10 @@ impl InvalidArgAttributeRule {
       .iter()
       .filter(|attribute| attribute.name.value == "arg")
     {
-      let Some(parameter) = attribute.arg_parameter() else {
+      let Some(TextNode {
+        value: parameter, ..
+      }) = attribute.arg_parameter()
+      else {
         continue;
       };
 
