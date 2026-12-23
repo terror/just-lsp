@@ -1383,6 +1383,10 @@
     "named": false
   },
   {
+    "type": "glob",
+    "named": false
+  },
+  {
     "type": "identifier",
     "named": true
   },

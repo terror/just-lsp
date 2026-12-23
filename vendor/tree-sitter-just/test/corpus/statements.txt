@@ -289,10 +289,16 @@ import
 
 import 'foo/bar.just'
 import? 'baz.just'
+import glob 'foo/*.just'
+import? glob 'bar/*.just'
 
 --------------------------------------------------------------------------------
 
 (source_file
+  (import
+    (string))
+  (import
+    (string))
   (import
     (string))
   (import

@@ -3,6 +3,7 @@ use super::*;
 #[derive(Debug, PartialEq)]
 pub struct Import {
   pub attributes: Vec<Attribute>,
+  pub glob: bool,
   pub optional: bool,
   pub path: TextNode,
   pub range: lsp::Range,
@@ -14,6 +15,7 @@ impl Import {
 
     Some(Self {
       attributes: document.get_attributes(node),
+      glob: node.find("^glob").is_some(),
       optional: node.find("^?").is_some(),
       path: TextNode {
         range: document.get_range(&path_node),
@@ -21,6 +23,27 @@ impl Import {
       },
       range: document.get_range(node),
     })
+  }
+
+  pub(crate) fn glob(
+    &self,
+    base_uri: &lsp::Url,
+    filesystem: &dyn Filesystem,
+  ) -> Result<Option<Vec<PathBuf>>> {
+    let Some(literal) = StringLiteral::parse(&self.path.value)? else {
+      return Ok(None);
+    };
+
+    if literal.shell_expanded {
+      return Err(Error::GlobShellExpanded);
+    }
+
+    let glob = Glob::parse(&literal.cooked)?;
+
+    Ok(
+      StringLiteral::resolve_relative(&glob.prefix, base_uri)
+        .map(|base| glob.matches(base.clean(), filesystem)),
+    )
   }
 
   #[must_use]
@@ -78,6 +101,7 @@ mod tests {
   fn import(path: &str) -> Import {
     Import {
       attributes: Vec::new(),
+      glob: false,
       optional: false,
       path: TextNode {
         value: path.to_owned(),
