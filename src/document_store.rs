@@ -66,7 +66,9 @@ impl DocumentStore {
         .imports()
         .into_iter()
         .filter(Import::is_enabled)
-        .map(|import| ProjectDependency::import(uri, &import))
+        .flat_map(|import| {
+          ProjectDependency::imports(uri, &import, &*self.filesystem)
+        })
         .collect()
     });
 

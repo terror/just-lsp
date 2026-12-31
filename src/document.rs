@@ -1831,6 +1831,7 @@ mod tests {
           range: lsp::Range::at(0, 0, 1, 0),
           target: Some(AttributeTarget::Import),
         }],
+        glob: false,
         optional: false,
         path: TextNode {
           value: "'foo/bar.just'".into(),
@@ -2292,6 +2293,7 @@ mod tests {
       vec![
         Import {
           attributes: vec![],
+          glob: false,
           optional: false,
           path: TextNode {
             value: "'foo.just'".into(),
@@ -2301,6 +2303,7 @@ mod tests {
         },
         Import {
           attributes: vec![],
+          glob: false,
           optional: true,
           path: TextNode {
             value: "'bar.just'".into(),

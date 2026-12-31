@@ -25,6 +25,15 @@ impl UnstableFeatureGateRule {
       }
     }
 
+    for import in context.document().imports() {
+      if import.glob {
+        diagnostics.push(Diagnostic::new(
+          "Glob imports are unstable without `set unstable`",
+          import.path.range,
+        ));
+      }
+    }
+
     for function in context.functions(Scope::Local) {
       diagnostics.push(Diagnostic::new(
         format!(
@@ -73,6 +82,16 @@ mod tests {
       .warning(
         "`[cache]` is unstable without `set unstable`",
         lsp::Range::at(1, 1, 1, 6),
+      )
+      .run();
+  }
+
+  #[test]
+  fn unstable_feature_gate_glob_import_requires_unstable() {
+    AnalyzerTest::new("import? glob 'foo/*'\n")
+      .warning(
+        "Glob imports are unstable without `set unstable`",
+        lsp::Range::at(0, 13, 0, 20),
       )
       .run();
   }

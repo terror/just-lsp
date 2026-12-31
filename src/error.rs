@@ -13,6 +13,10 @@ pub enum Error {
   EmptyImportPath,
   #[error("{0}")]
   Format(String),
+  #[error("Failed to parse glob: {0}")]
+  GlobParse(#[from] GlobError),
+  #[error("Glob patterns cannot be shell-expanded strings")]
+  GlobShellExpanded,
   #[error("document URI `{0}` is not a file URI")]
   InvalidDocumentUri(lsp::Url),
   #[error("Invalid escape sequence in string literal")]

@@ -9,24 +9,48 @@ pub(crate) struct ProjectDependency {
 }
 
 impl ProjectDependency {
-  pub(crate) fn import(source: &lsp::Url, import: &Import) -> Self {
-    let target = if import.is_dynamic() {
-      ProjectDependencyTarget::Dynamic
-    } else {
-      match import.resolve(source) {
+  pub(crate) fn imports(
+    source: &lsp::Url,
+    import: &Import,
+    filesystem: &dyn Filesystem,
+  ) -> Vec<Self> {
+    let dependency = |target| Self {
+      kind: ProjectDependencyKind::Import,
+      location: import.path.range,
+      optional: import.optional,
+      target,
+    };
+
+    if import.is_dynamic() {
+      return vec![dependency(ProjectDependencyTarget::Dynamic)];
+    }
+
+    if !import.glob {
+      return vec![dependency(match import.resolve(source) {
         Ok(Some(path)) => Self::target(&path),
         Ok(None) | Err(Error::EmptyImportPath) => {
           ProjectDependencyTarget::Missing
         }
         Err(_) => ProjectDependencyTarget::Dynamic,
-      }
-    };
+      })];
+    }
 
-    Self {
-      kind: ProjectDependencyKind::Import,
-      location: import.path.range,
-      optional: import.optional,
-      target,
+    match import.glob(source, filesystem) {
+      Ok(Some(paths)) => {
+        let targets = paths
+          .iter()
+          .filter(|path| filesystem.is_file(path))
+          .map(|path| dependency(Self::target(path)))
+          .collect::<Vec<_>>();
+
+        if targets.is_empty() {
+          vec![dependency(ProjectDependencyTarget::Missing)]
+        } else {
+          targets
+        }
+      }
+      Ok(None) => vec![dependency(ProjectDependencyTarget::Missing)],
+      Err(_) => vec![dependency(ProjectDependencyTarget::Dynamic)],
     }
   }
 

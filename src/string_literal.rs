@@ -149,14 +149,21 @@ impl StringLiteral {
       return Err(Error::EmptyImportPath);
     }
 
-    Ok(if let Some(rest) = raw.strip_prefix("~/") {
+    Ok(Self::resolve_relative(&raw, base_uri))
+  }
+
+  pub(crate) fn resolve_relative(
+    path: &str,
+    base_uri: &lsp::Url,
+  ) -> Option<PathBuf> {
+    if let Some(rest) = path.strip_prefix("~/") {
       env::home_dir().map(|home| home.join(rest))
     } else {
       base_uri
         .file_path()
         .ok()
-        .and_then(|path| path.parent().map(|parent| parent.join(raw)))
-    })
+        .and_then(|base| base.parent().map(|parent| parent.join(path)))
+    }
   }
 
   fn unindent(source: &str) -> String {
